@@ -4,6 +4,7 @@ export default defineConfig({
   target: "cloudflare",
   inference: { appType: "void" },
   routing: { typedRoutes: true },
+  auth: { providers: ["github"] },
   head: {
     title: "Void Board — A shared canvas for ideas",
     htmlAttrs: { lang: "en", class: "dark" },

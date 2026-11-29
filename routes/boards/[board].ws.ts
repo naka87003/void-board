@@ -1,8 +1,10 @@
+import { db, eq } from "void/db";
 import { defineRoom, type RoomController } from "void/ws";
+import { findBoard } from "../../db/boards";
+import { boards } from "../../db/schema";
 import {
   clientMessage,
   DEFAULT_BOARD_TITLE,
-  idPattern,
   MAX_ITEMS,
   sameItemContent,
   sameLineGeometry,
@@ -13,14 +15,13 @@ import {
 } from "../../shared/board";
 
 const itemPrefix = "item:";
-const titleKey = "title";
 
-async function readBoard(storage: DurableObjectStorage) {
-  const [title, items] = await Promise.all([
-    storage.get<string>(titleKey),
+async function readBoard(storage: DurableObjectStorage, boardId: string) {
+  const [board, items] = await Promise.all([
+    findBoard(boardId),
     storage.list<BoardItem>({ prefix: itemPrefix }),
   ]);
-  return { title: title ?? DEFAULT_BOARD_TITLE, items: [...items.values()] };
+  return { title: board?.title ?? DEFAULT_BOARD_TITLE, items: [...items.values()] };
 }
 
 async function notifyPeers(
@@ -42,19 +43,25 @@ export default defineRoom({
   actions: {
     async setTitle(ctx, name: string) {
       const title = name || DEFAULT_BOARD_TITLE;
-      await ctx.storage.put(titleKey, title);
+      const updated = await db
+        .update(boards)
+        .set({ title })
+        .where(eq(boards.id, ctx.params.board))
+        .returning({ id: boards.id });
+      if (updated.length === 0) return false;
       await notifyPeers(ctx.room, { type: "board.title", title });
+      return true;
     },
   },
 
-  onBeforeConnect(ctx) {
-    if (!idPattern.test(ctx.params.board)) {
+  async onBeforeConnect(ctx) {
+    if (!(await findBoard(ctx.params.board))) {
       return new Response("Board not found", { status: 404 });
     }
   },
 
   async onConnect(ctx) {
-    const board = await readBoard(ctx.storage);
+    const board = await readBoard(ctx.storage, ctx.params.board);
     await ctx.connection.send({ type: "board.snapshot", ...board });
     await ctx.room.broadcast({ type: "presence.request" }, [ctx.connection.id]);
   },
@@ -71,7 +78,7 @@ export default defineRoom({
       case "board.sync": {
         let board;
         try {
-          board = await readBoard(ctx.storage);
+          board = await readBoard(ctx.storage, ctx.params.board);
         } catch (error) {
           console.error("Unable to read board", error);
           await ctx.connection.send({
