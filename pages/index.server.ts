@@ -1,6 +1,5 @@
 import { getUser, requireAuth } from "void/auth";
 import { db, desc, eq } from "void/db";
-import { env } from "void/env";
 import { defineHandler, type InferProps } from "void/handler";
 import { routeUrl } from "void/routes";
 import { boards } from "../db/schema";
@@ -20,10 +19,7 @@ export const loader = defineHandler(async (c) => {
     .where(eq(boards.ownerId, user.id))
     .orderBy(desc(boards.createdAt), desc(boards.id));
 
-  return {
-    account: { boards: ownedBoards, canCleanLegacyBoards: Boolean(env.LEGACY_CLEANUP_API_TOKEN) },
-    signInFailed: false,
-  };
+  return { account: { boards: ownedBoards }, signInFailed: false };
 });
 
 export const action = defineHandler.withValidator({ body: boardTitleForm })(async (c, { body }) => {

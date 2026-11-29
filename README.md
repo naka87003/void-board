@@ -50,9 +50,3 @@ Run the following from the repository root. Void prompts you to sign in to Cloud
 ```sh
 pnpm deploy
 ```
-
-## One-time legacy board cleanup
-
-Set the `LEGACY_CLEANUP_API_TOKEN` Worker secret to a Cloudflare API token scoped to the app's Cloudflare account with `Workers Scripts Read`. The cleanup uses the configured production account ID in the code and looks up the `void-board` Worker's `BoardsBoardWs` namespace via the [Cloudflare namespace list API](https://developers.cloudflare.com/api/resources/durable_objects/subresources/namespaces/methods/list/).
-
-After deployment, any signed-in user can open **Legacy cleanup** from the home page. Review the number of legacy stores, then delete them in batches until none remain. The cleanup excludes Durable Objects associated with any board registered in D1. Afterward, revert the temporary cleanup commit, remove its Worker secret, revoke the temporary API token, and deploy again.

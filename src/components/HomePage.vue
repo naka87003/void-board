@@ -13,7 +13,7 @@ import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE } from "../../shared/board";
 import AppShell from "./AppShell.vue";
 
 defineProps<{
-  account: { boards: { id: string; title: string }[]; canCleanLegacyBoards: boolean } | null;
+  account: { boards: { id: string; title: string }[] } | null;
   signInFailed: boolean;
 }>();
 const form = useForm("/", { title: "" }, { throwOnError: false });
@@ -66,24 +66,16 @@ async function createBoard() {
 <template>
   <AppShell>
     <template #header-actions>
-      <div v-if="account" class="flex items-center gap-2">
-        <Link
-          v-if="account.canCleanLegacyBoards"
-          href="/admin/legacy-boards"
-          class="text-sm font-medium underline"
-        >
-          Legacy cleanup
-        </Link>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-log-out"
-          label="Sign out"
-          :loading="authPending"
-          :disabled="authPending"
-          @click="updateSession('sign-out')"
-        />
-      </div>
+      <UButton
+        v-if="account"
+        color="neutral"
+        variant="ghost"
+        icon="i-lucide-log-out"
+        label="Sign out"
+        :loading="authPending"
+        :disabled="authPending"
+        @click="updateSession('sign-out')"
+      />
     </template>
     <main class="flex flex-1 flex-col items-center justify-center gap-4 bg-muted p-4 sm:p-6">
       <UCard
