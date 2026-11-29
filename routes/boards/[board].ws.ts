@@ -1,7 +1,8 @@
 import { db, eq } from "void/db";
 import { defineRoom, type RoomController } from "void/ws";
-import { findBoard } from "../../db/boards";
+import { boardRoomName, findBoard } from "../../db/boards";
 import { boards } from "../../db/schema";
+import { isLegacyDeletionRequest } from "../../server/legacy-board-cleanup";
 import {
   clientMessage,
   DEFAULT_BOARD_TITLE,
@@ -38,6 +39,7 @@ async function notifyPeers(
 }
 
 export default defineRoom({
+  key: ({ params }) => boardRoomName(params.board),
   messages: { client: clientMessage, server: serverMessage },
 
   actions: {
@@ -58,6 +60,18 @@ export default defineRoom({
     if (!(await findBoard(ctx.params.board))) {
       return new Response("Board not found", { status: 404 });
     }
+  },
+
+  async onRequest(ctx) {
+    if (!(await isLegacyDeletionRequest(ctx.request, ctx.params.board))) {
+      return new Response("Upgrade Required", { status: 426 });
+    }
+
+    for (const connection of ctx.room.getConnections()) {
+      connection.close(1008, "Legacy board removed");
+    }
+    await ctx.storage.deleteAll();
+    return new Response(null, { status: 204 });
   },
 
   async onConnect(ctx) {

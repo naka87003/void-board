@@ -19,5 +19,15 @@
       "void/routes": ["./.void/routes.d.ts"]
     }
   },
-  "include": ["src", "shared", "pages", "routes", "db", "env.ts", "vite.config.ts", "void.config.ts"]
+  "include": [
+    "src",
+    "shared",
+    "pages",
+    "routes",
+    "db",
+    "server",
+    "env.ts",
+    "vite.config.ts",
+    "void.config.ts"
+  ]
 }
