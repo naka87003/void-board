@@ -10,6 +10,7 @@ export const MAX_TEXT = 480;
 export const MAX_ITEMS = 120;
 export const MAX_NAME = 32;
 export const MAX_BOARD_TITLE = 80;
+export const BOARD_DELETED_CLOSE_CODE = 4004;
 export const DEFAULT_BOARD_TITLE = "Untitled board";
 export const TEXT_FONT_SIZES = [14, 18, 24] as const;
 export const LINE_WIDTHS = [1, 2, 4] as const;
@@ -102,6 +103,7 @@ export const serverMessage = z.discriminatedUnion("type", [
     requestId,
   }),
   z.object({ type: z.literal("board.title"), title: boardTitle }),
+  z.object({ type: z.literal("board.deleted") }),
   z.object({ type: z.literal("item.updated"), item: boardItem, movedBy: id.optional(), requestId }),
   z.object({ type: z.literal("item.removed"), id, requestId }),
   z.object({
@@ -123,6 +125,7 @@ export type LineGeometry = z.infer<typeof linePosition>;
 export type ItemPosition = Pick<LineGeometry, "x" | "y"> & Partial<Pick<LineGeometry, "dx" | "dy">>;
 export type TextStyle = z.infer<typeof textStyle>;
 export type BoardItem = z.infer<typeof boardItem>;
+export type BoardListEntry = { id: string; title: string; deletionPending: boolean };
 export type ItemContent = z.infer<typeof itemContent>;
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type ServerMessage = z.infer<typeof serverMessage>;

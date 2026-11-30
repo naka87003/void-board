@@ -1,0 +1,1 @@
+ALTER TABLE `boards` ADD `deletion_pending` integer DEFAULT false NOT NULL;

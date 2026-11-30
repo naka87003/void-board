@@ -4,19 +4,19 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import { Link, useForm } from "@void/vue";
+import { useForm } from "@void/vue";
 import { useEventListener } from "@vueuse/core";
 import { ref } from "vue";
 import { auth } from "void/client";
-import { routeUrl } from "void/routes";
-import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE } from "../../shared/board";
+import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE, type BoardListEntry } from "../../shared/board";
 import AppShell from "./AppShell.vue";
+import YourBoards from "./YourBoards.vue";
 
 defineProps<{
-  account: { boards: { id: string; title: string }[] } | null;
+  account: { boards: BoardListEntry[] } | null;
   signInFailed: boolean;
 }>();
-const form = useForm("/", { title: "" }, { throwOnError: false });
+const form = useForm("/?default", { title: "" }, { throwOnError: false });
 const createFailed = ref(false);
 const authPending = ref(false);
 const authError = ref("");
@@ -126,20 +126,7 @@ async function createBoard() {
           />
         </div>
       </UCard>
-      <UCard v-if="account" :as="{ title: 'h2' }" title="Your boards" class="w-full max-w-md">
-        <ul v-if="account.boards.length" class="divide-y divide-default">
-          <li v-for="board in account.boards" :key="board.id">
-            <Link
-              :href="routeUrl('/boards/[board]', { params: { board: board.id } })"
-              class="flex items-center justify-between gap-2 rounded px-2 py-2 text-sm hover:bg-muted"
-            >
-              <span class="min-w-0 break-words">{{ board.title }}</span>
-              <span class="i-lucide-chevron-right size-4 shrink-0 text-muted" aria-hidden="true" />
-            </Link>
-          </li>
-        </ul>
-        <p v-else class="text-sm text-muted">Boards you create will appear here.</p>
-      </UCard>
+      <YourBoards v-if="account" :boards="account.boards" />
     </main>
   </AppShell>
 </template>

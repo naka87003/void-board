@@ -1,8 +1,9 @@
-import { db, eq } from "void/db";
+import { db } from "void/db";
 import { defineRoom, type RoomController } from "void/ws";
-import { findBoard } from "../../db/boards";
+import { activeBoard, findBoard } from "../../db/boards";
 import { boards } from "../../db/schema";
 import {
+  BOARD_DELETED_CLOSE_CODE,
   clientMessage,
   DEFAULT_BOARD_TITLE,
   MAX_ITEMS,
@@ -15,13 +16,15 @@ import {
 } from "../../shared/board";
 
 const itemPrefix = "item:";
+const deletingRooms = new WeakSet<DurableObjectStorage>();
 
 async function readBoard(storage: DurableObjectStorage, boardId: string) {
   const [board, items] = await Promise.all([
     findBoard(boardId),
     storage.list<BoardItem>({ prefix: itemPrefix }),
   ]);
-  return { title: board?.title ?? DEFAULT_BOARD_TITLE, items: [...items.values()] };
+  if (!board || deletingRooms.has(storage)) return;
+  return { title: board.title, items: [...items.values()] };
 }
 
 async function notifyPeers(
@@ -46,33 +49,57 @@ export default defineRoom({
       const updated = await db
         .update(boards)
         .set({ title })
-        .where(eq(boards.id, ctx.params.board))
+        .where(activeBoard(ctx.params.board))
         .returning({ id: boards.id });
       if (updated.length === 0) return false;
       await notifyPeers(ctx.room, { type: "board.title", title });
       return true;
     },
+
+    async deleteBoard(ctx) {
+      // Discard socket events that are still queued while the connections close.
+      deletingRooms.add(ctx.storage);
+      await Promise.allSettled(
+        Array.from(ctx.room.getConnections(), async (connection) => {
+          try {
+            await connection.send({ type: "board.deleted" });
+          } finally {
+            connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+          }
+        }),
+      );
+      await ctx.storage.deleteAll();
+    },
   },
 
   async onBeforeConnect(ctx) {
-    if (!(await findBoard(ctx.params.board))) {
+    if (!(await findBoard(ctx.params.board)) || deletingRooms.has(ctx.storage)) {
       return new Response("Board not found", { status: 404 });
     }
   },
 
   async onConnect(ctx) {
     const board = await readBoard(ctx.storage, ctx.params.board);
+    if (!board) {
+      ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+      return;
+    }
     await ctx.connection.send({ type: "board.snapshot", ...board });
     await ctx.room.broadcast({ type: "presence.request" }, [ctx.connection.id]);
   },
 
   async onClose(ctx) {
+    if (deletingRooms.has(ctx.storage)) return;
     await ctx.room.broadcast({ type: "presence.left", peer: ctx.connection.id }, [
       ctx.connection.id,
     ]);
   },
 
   async onMessage(ctx, event) {
+    if (deletingRooms.has(ctx.storage)) {
+      ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+      return;
+    }
     const peer = ctx.connection.id;
     switch (event.type) {
       case "board.sync": {
@@ -86,6 +113,10 @@ export default defineRoom({
             reason: "storage",
             requestId: event.requestId,
           });
+          return;
+        }
+        if (!board) {
+          ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
           return;
         }
         await ctx.connection.send({
@@ -110,6 +141,7 @@ export default defineRoom({
     try {
       // Keep the capacity check and each item change atomic across live connections.
       result = await ctx.storage.transaction(async (txn) => {
+        if (deletingRooms.has(ctx.storage)) return;
         if (event.type === "item.remove") {
           await txn.delete(key);
           return { type: "item.removed", id } as const;
@@ -174,6 +206,8 @@ export default defineRoom({
       console.error("Unable to update board", error);
       result = { type: "board.error", reason: "storage" } as const;
     }
+
+    if (!result || deletingRooms.has(ctx.storage)) return;
 
     if (result.type === "board.error") {
       if (event.type === "item.move") {

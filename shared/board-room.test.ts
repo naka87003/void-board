@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import boardRoom from "../routes/boards/[board].ws";
-import type { ServerMessage } from "./board";
+import { BOARD_DELETED_CLOSE_CODE, type ServerMessage } from "./board";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
@@ -8,11 +8,16 @@ const senderId = "00000000-0000-4000-8000-000000000003";
 const onMessage = boardRoom.onMessage!;
 
 function setupRoom() {
-  const sender = { id: senderId, send: vi.fn().mockResolvedValue(undefined) };
-  const closing = { id: "closing", send: vi.fn().mockRejectedValue(new Error("Socket closed")) };
-  const peer = { id: "peer", send: vi.fn().mockResolvedValue(undefined) };
+  const sender = { id: senderId, send: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
+  const closing = {
+    id: "closing",
+    send: vi.fn().mockRejectedValue(new Error("Socket closed")),
+    close: vi.fn(),
+  };
+  const peer = { id: "peer", send: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
   const connections = [closing, peer, sender];
   const transaction = { delete: vi.fn().mockResolvedValue(true), get: vi.fn(), put: vi.fn() };
+  const deleteAll = vi.fn().mockResolvedValue(undefined);
   const context = {
     connection: sender,
     room: {
@@ -24,12 +29,30 @@ function setupRoom() {
       },
     },
     storage: {
+      deleteAll,
       transaction: (run: (txn: typeof transaction) => unknown) => run(transaction),
     },
   } as unknown as Parameters<typeof onMessage>[0];
 
-  return { context, sender, closing, peer, transaction };
+  return { context, sender, closing, peer, transaction, deleteAll };
 }
+
+it("clears board storage and discards messages from sockets being closed", async () => {
+  const { context, sender, closing, peer, transaction, deleteAll } = setupRoom();
+  closing.close.mockImplementationOnce(() => {
+    throw new Error("Socket already closed");
+  });
+
+  await boardRoom.actions!.deleteBoard(context);
+  await onMessage(context, { type: "item.remove", id, requestId });
+
+  for (const connection of [sender, closing, peer]) {
+    expect(connection.send).toHaveBeenCalledWith({ type: "board.deleted" });
+    expect(connection.close).toHaveBeenCalledWith(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+  }
+  expect(deleteAll).toHaveBeenCalledOnce();
+  expect(transaction.delete).not.toHaveBeenCalled();
+});
 
 it("acknowledges and announces a deletion even when one peer cannot receive it", async () => {
   const { context, sender, closing, peer, transaction } = setupRoom();

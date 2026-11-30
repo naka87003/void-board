@@ -151,6 +151,7 @@ const statusLabel = computed(
       connecting: "Connecting",
       ready: "Live",
       disconnected: "Reconnecting",
+      deleted: "Deleted",
     })[status.value],
 );
 
@@ -334,7 +335,7 @@ function removeItem() {
         >
           {{ statusLabel }}
         </UBadge>
-        <BoardShareDialog :url="boardUrl" />
+        <BoardShareDialog v-if="status !== 'deleted'" :url="boardUrl" />
       </div>
     </template>
 

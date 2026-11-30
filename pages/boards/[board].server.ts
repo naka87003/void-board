@@ -1,3 +1,4 @@
+import { setSession } from "void/db";
 import { defineHandler, type InferProps } from "void/handler";
 import { getRoom } from "void/ws/server";
 import { findBoard } from "../../db/boards";
@@ -10,6 +11,7 @@ export type Props = InferProps<typeof loader>;
 
 export const loader = defineHandler(async (c) => {
   const boardId = c.req.param("board");
+  setSession("first-primary");
   if (!boardId || !(await findBoard(boardId))) {
     c.status(404);
     return { boardId: null };

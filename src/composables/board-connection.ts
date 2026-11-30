@@ -1,6 +1,7 @@
 import { connect } from "void/ws";
 import { onMounted, onUnmounted, ref, shallowReactive, toValue, type MaybeRefOrGetter } from "vue";
 import {
+  BOARD_DELETED_CLOSE_CODE,
   DEFAULT_BOARD_TITLE,
   type BoardItem,
   type ClientMessage,
@@ -29,7 +30,7 @@ export function useBoardConnection(
     onError: (reason: BoardError, requestId?: string) => void;
   },
 ) {
-  const status = ref<"connecting" | "ready" | "disconnected">("connecting");
+  const status = ref<"connecting" | "ready" | "disconnected" | "deleted">("connecting");
   const title = ref(DEFAULT_BOARD_TITLE);
   const items = ref<BoardItem[]>([]);
   const pendingPositions = shallowReactive(new Map<string, PendingPosition>());
@@ -42,8 +43,12 @@ export function useBoardConnection(
 
     socket = connect("/boards/[board]", { params: { board } });
     socket.on("message", (message) => {
+      if (status.value === "deleted") return;
       presence.receive(message);
       switch (message.type) {
+        case "board.deleted":
+          markDeleted();
+          break;
         case "board.snapshot":
           if (message.requestId && message.requestId !== sync?.requestId) break;
           title.value = message.title;
@@ -93,12 +98,28 @@ export function useBoardConnection(
         }
       }
     });
-    socket.on("close", () => {
-      status.value = "disconnected";
-      resetPendingRequests();
-      presence.reset();
-      callbacks.onDisconnect();
+    socket.on("close", ({ code }) => {
+      if (status.value === "deleted") return;
+      if (code === BOARD_DELETED_CLOSE_CODE) {
+        markDeleted();
+      } else {
+        status.value = "disconnected";
+        resetConnectionState();
+      }
     });
+  }
+
+  function markDeleted() {
+    status.value = "deleted";
+    items.value = [];
+    socket?.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+    resetConnectionState();
+  }
+
+  function resetConnectionState() {
+    resetPendingRequests();
+    presence.reset();
+    callbacks.onDisconnect();
   }
 
   function sendMessage(message: ClientMessage) {

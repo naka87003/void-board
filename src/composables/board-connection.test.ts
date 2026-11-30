@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+  BOARD_DELETED_CLOSE_CODE,
   clientMessage,
   DEFAULT_BOARD_TITLE,
   serverMessage,
@@ -8,7 +9,7 @@ import {
 } from "../../shared/board";
 import { useBoardConnection } from "./board-connection";
 
-const socket = vi.hoisted(() => ({ on: vi.fn(), send: vi.fn() }));
+const socket = vi.hoisted(() => ({ on: vi.fn(), send: vi.fn(), close: vi.fn() }));
 vi.mock("void/ws", () => ({ connect: () => socket }));
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -41,6 +42,7 @@ beforeEach(() => {
     .mockReturnValueOnce(nextSyncRequestId);
   socket.on.mockClear();
   socket.send.mockClear();
+  socket.close.mockClear();
 });
 
 afterEach(() => {
@@ -67,11 +69,36 @@ function connectToBoard() {
   const receive: (message: ServerMessage) => void = socket.on.mock.calls.find(
     ([event]) => event === "message",
   )![1];
-  const close: () => void = socket.on.mock.calls.find(([event]) => event === "close")![1];
+  const onClose: (event: { code: number }) => void = socket.on.mock.calls.find(
+    ([event]) => event === "close",
+  )![1];
+  const close = (code = 1006) => onClose({ code });
   const receiveMessage = (message: ServerMessage) => receive(serverMessage.parse(message));
   receiveMessage({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });
   return { ...connection, receive: receiveMessage, close, onError, onRemove, onSyncError };
 }
+
+it("clears the deleted board and stops reconnecting", () => {
+  const { items, close, status } = connectToBoard();
+
+  close(BOARD_DELETED_CLOSE_CODE);
+
+  expect(status.value).toBe("deleted");
+  expect(items.value).toEqual([]);
+  expect(socket.close).toHaveBeenCalledOnce();
+});
+
+it("keeps a deletion notification terminal even if a queued snapshot arrives", () => {
+  const { items, close, receive, status } = connectToBoard();
+
+  receive({ type: "board.deleted" });
+  receive({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });
+  close();
+
+  expect(status.value).toBe("deleted");
+  expect(items.value).toEqual([]);
+  expect(socket.close).toHaveBeenCalledOnce();
+});
 
 it("updates the title from both live renames and reconnect snapshots", () => {
   const { items, title, receive, close } = connectToBoard();

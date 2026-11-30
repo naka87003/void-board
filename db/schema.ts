@@ -10,6 +10,7 @@ export const boards = sqliteTable(
       .references(() => userTable.id),
     title: text("title").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    deletionPending: integer("deletion_pending", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [index("boards_owner_created_idx").on(table.ownerId, table.createdAt)],
 );
