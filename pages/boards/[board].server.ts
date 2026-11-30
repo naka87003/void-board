@@ -12,12 +12,16 @@ export type Props = InferProps<typeof loader>;
 export const loader = defineHandler(async (c) => {
   const boardId = c.req.param("board");
   setSession("first-primary");
-  if (!boardId || !(await findBoard(boardId))) {
-    c.status(404);
-    return { boardId: null };
+  const board = boardId && (await findBoard(boardId));
+  if (boardId && board) {
+    const items = await getRoom("/boards/[board]", {
+      params: { board: boardId },
+    }).actions.getItems();
+    if (items) return { board: { id: boardId, title: board.title, items } };
   }
 
-  return { boardId };
+  c.status(404);
+  return { board: null };
 });
 
 export const action = defineHandler.withValidator({ body: boardTitleForm })(async (c, { body }) => {
@@ -28,4 +32,5 @@ export const action = defineHandler.withValidator({ body: boardTitleForm })(asyn
     body.title,
   );
   if (!updated) return c.text("Board not found.", 404);
+  return c.json({ success: true });
 });

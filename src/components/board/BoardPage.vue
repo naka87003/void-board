@@ -22,12 +22,14 @@ import BoardCanvas from "./BoardCanvas.vue";
 import BoardItemDialog from "./BoardItemDialog.vue";
 import BoardItemView from "./BoardItemView.vue";
 import BoardNameDialog from "./BoardNameDialog.vue";
+import BoardNotFound from "./BoardNotFound.vue";
 import BoardShareDialog from "./BoardShareDialog.vue";
 import BoardTitleDialog from "./BoardTitleDialog.vue";
 import { useBoardConnection } from "@/composables/board-connection";
 import { boundedPosition, useBoardItemInteractions } from "@/composables/board-item-interactions";
 
-const { boardId } = defineProps<{ boardId: string }>();
+const { board } = defineProps<{ board: { id: string; title: string; items: BoardItem[] } }>();
+const boardId = board.id;
 type ItemChange = Extract<ClientMessage, { type: "item.add" | "item.edit" | "item.remove" }> & {
   requestId: string;
 };
@@ -57,7 +59,7 @@ const feedback = ref<{ kind: "sync-error" } | { kind: "error"; message: string }
 let dialogOpener: HTMLElement | undefined;
 let pointerPosition: { clientX: number; clientY: number } | undefined;
 
-const connection = useBoardConnection(boardId, displayName, {
+const connection = useBoardConnection(boardId, board, displayName, {
   onSnapshot() {
     if (feedback.value?.kind === "sync-error") feedback.value = undefined;
     updateCursorPosition();
@@ -325,7 +327,8 @@ function removeItem() {
 </script>
 
 <template>
-  <AppShell>
+  <BoardNotFound v-if="status === 'deleted'" />
+  <AppShell v-else>
     <template #header-actions>
       <div class="flex items-center gap-2 sm:gap-4">
         <UBadge
@@ -335,7 +338,7 @@ function removeItem() {
         >
           {{ statusLabel }}
         </UBadge>
-        <BoardShareDialog v-if="status !== 'deleted'" :url="boardUrl" />
+        <BoardShareDialog :url="boardUrl" />
       </div>
     </template>
 

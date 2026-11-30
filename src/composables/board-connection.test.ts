@@ -51,13 +51,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function connectToBoard() {
+function createBoardConnection(initialBoard: { title: string; items: Note[] }) {
   socket.send.mockImplementation((message: unknown) => clientMessage.parse(message));
 
   const onError = vi.fn();
   const onRemove = vi.fn();
   const onSyncError = vi.fn();
-  const connection = useBoardConnection("board", () => "Guest", {
+  const connection = useBoardConnection("board", initialBoard, () => "Guest", {
     onSnapshot: vi.fn(),
     onDisconnect: vi.fn(),
     onSave: vi.fn(),
@@ -74,9 +74,31 @@ function connectToBoard() {
   )![1];
   const close = (code = 1006) => onClose({ code });
   const receiveMessage = (message: ServerMessage) => receive(serverMessage.parse(message));
-  receiveMessage({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });
   return { ...connection, receive: receiveMessage, close, onError, onRemove, onSyncError };
 }
+
+function connectToBoard() {
+  const connection = createBoardConnection({ title: DEFAULT_BOARD_TITLE, items: [] });
+  connection.receive({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });
+  return connection;
+}
+
+it("shows the loaded board before switching to the live snapshot", () => {
+  const { items, receive, status, title } = createBoardConnection({
+    title: "Planning",
+    items: [note],
+  });
+
+  expect(status.value).toBe("connecting");
+  expect(title.value).toBe("Planning");
+  expect(items.value).toEqual([note]);
+
+  receive({ type: "board.snapshot", title: "Retrospective", items: [] });
+
+  expect(status.value).toBe("ready");
+  expect(title.value).toBe("Retrospective");
+  expect(items.value).toEqual([]);
+});
 
 it("clears the deleted board and stops reconnecting", () => {
   const { items, close, status } = connectToBoard();
@@ -88,8 +110,28 @@ it("clears the deleted board and stops reconnecting", () => {
   expect(socket.close).toHaveBeenCalledOnce();
 });
 
+it("keeps changes received before the first snapshot", () => {
+  const { items, receive, status, title } = createBoardConnection({
+    title: "Planning",
+    items: [note],
+  });
+  const added = { ...note, id: peer, text: "Another idea" };
+
+  receive({ type: "board.title", title: "Retrospective" });
+  receive({ type: "item.updated", item: added });
+  receive({ type: "item.removed", id: note.id });
+  receive({ type: "board.snapshot", title: "Planning", items: [note] });
+
+  expect(status.value).toBe("ready");
+  expect(title.value).toBe("Retrospective");
+  expect(items.value).toEqual([added]);
+});
+
 it("keeps a deletion notification terminal even if a queued snapshot arrives", () => {
-  const { items, close, receive, status } = connectToBoard();
+  const { items, close, receive, status } = createBoardConnection({
+    title: DEFAULT_BOARD_TITLE,
+    items: [note],
+  });
 
   receive({ type: "board.deleted" });
   receive({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });

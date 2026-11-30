@@ -2,7 +2,6 @@ import { connect } from "void/ws";
 import { onMounted, onUnmounted, ref, shallowReactive, toValue, type MaybeRefOrGetter } from "vue";
 import {
   BOARD_DELETED_CLOSE_CODE,
-  DEFAULT_BOARD_TITLE,
   type BoardItem,
   type ClientMessage,
   type ItemPosition,
@@ -20,6 +19,7 @@ const syncTimeout = 5_000;
 
 export function useBoardConnection(
   board: string | null,
+  initialBoard: { title: string; items: BoardItem[] },
   displayName: MaybeRefOrGetter<string>,
   callbacks: {
     onSnapshot: () => void;
@@ -31,8 +31,9 @@ export function useBoardConnection(
   },
 ) {
   const status = ref<"connecting" | "ready" | "disconnected" | "deleted">("connecting");
-  const title = ref(DEFAULT_BOARD_TITLE);
-  const items = ref<BoardItem[]>([]);
+  const title = ref(initialBoard.title);
+  const items = ref([...initialBoard.items]);
+  const updatesBeforeSnapshot: ServerMessage[] = [];
   const pendingPositions = shallowReactive(new Map<string, PendingPosition>());
   let sync: { requestId: string; timer: Timer; positions: [string, PendingPosition][] } | undefined;
   let socket: ReturnType<typeof connect<"/boards/[board]">> | undefined;
@@ -42,8 +43,17 @@ export function useBoardConnection(
     if (!board || !toValue(displayName) || socket) return;
 
     socket = connect("/boards/[board]", { params: { board } });
-    socket.on("message", (message) => {
+    function receiveMessage(message: ServerMessage) {
       if (status.value === "deleted") return;
+      if (
+        status.value !== "ready" &&
+        (message.type === "board.title" ||
+          message.type === "item.updated" ||
+          message.type === "item.removed")
+      ) {
+        updatesBeforeSnapshot.push(message);
+        return;
+      }
       presence.receive(message);
       switch (message.type) {
         case "board.deleted":
@@ -54,6 +64,7 @@ export function useBoardConnection(
           title.value = message.title;
           items.value = message.items;
           status.value = "ready";
+          for (const update of updatesBeforeSnapshot.splice(0)) receiveMessage(update);
           if (message.requestId) finishSync();
           callbacks.onSnapshot();
           break;
@@ -97,7 +108,8 @@ export function useBoardConnection(
           break;
         }
       }
-    });
+    }
+    socket.on("message", receiveMessage);
     socket.on("close", ({ code }) => {
       if (status.value === "deleted") return;
       if (code === BOARD_DELETED_CLOSE_CODE) {
@@ -117,6 +129,7 @@ export function useBoardConnection(
   }
 
   function resetConnectionState() {
+    updatesBeforeSnapshot.length = 0;
     resetPendingRequests();
     presence.reset();
     callbacks.onDisconnect();

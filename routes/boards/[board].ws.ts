@@ -6,6 +6,7 @@ import {
   BOARD_DELETED_CLOSE_CODE,
   clientMessage,
   DEFAULT_BOARD_TITLE,
+  idPattern,
   MAX_ITEMS,
   sameItemContent,
   sameLineGeometry,
@@ -18,13 +19,15 @@ import {
 const itemPrefix = "item:";
 const deletingRooms = new WeakSet<DurableObjectStorage>();
 
+async function readItems(storage: DurableObjectStorage) {
+  const items = await storage.list<BoardItem>({ prefix: itemPrefix });
+  return [...items.values()];
+}
+
 async function readBoard(storage: DurableObjectStorage, boardId: string) {
-  const [board, items] = await Promise.all([
-    findBoard(boardId),
-    storage.list<BoardItem>({ prefix: itemPrefix }),
-  ]);
+  const [board, items] = await Promise.all([findBoard(boardId), readItems(storage)]);
   if (!board || deletingRooms.has(storage)) return;
-  return { title: board.title, items: [...items.values()] };
+  return { title: board.title, items };
 }
 
 async function notifyPeers(
@@ -44,6 +47,11 @@ export default defineRoom({
   messages: { client: clientMessage, server: serverMessage },
 
   actions: {
+    async getItems(ctx) {
+      const items = await readItems(ctx.storage);
+      return deletingRooms.has(ctx.storage) ? null : items;
+    },
+
     async setTitle(ctx, name: string) {
       const title = name || DEFAULT_BOARD_TITLE;
       const updated = await db
@@ -72,8 +80,8 @@ export default defineRoom({
     },
   },
 
-  async onBeforeConnect(ctx) {
-    if (!(await findBoard(ctx.params.board)) || deletingRooms.has(ctx.storage)) {
+  onBeforeConnect(ctx) {
+    if (!idPattern.test(ctx.params.board)) {
       return new Response("Board not found", { status: 404 });
     }
   },
@@ -81,6 +89,8 @@ export default defineRoom({
   async onConnect(ctx) {
     const board = await readBoard(ctx.storage, ctx.params.board);
     if (!board) {
+      ctx.connection.setState("deleted");
+      await ctx.connection.send({ type: "board.deleted" });
       ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
       return;
     }
@@ -96,7 +106,7 @@ export default defineRoom({
   },
 
   async onMessage(ctx, event) {
-    if (deletingRooms.has(ctx.storage)) {
+    if (ctx.connection.state === "deleted" || deletingRooms.has(ctx.storage)) {
       ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
       return;
     }
