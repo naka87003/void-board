@@ -15,13 +15,13 @@ const { boardId, title, disabled } = defineProps<{
 const open = ref(false);
 const draft = ref("");
 const saving = ref(false);
-const titleError = ref("");
+const titleError = ref<string>();
 const saveFailed = ref(false);
 
 function updateOpen(value: boolean) {
   if (value) {
     draft.value = title;
-    titleError.value = "";
+    titleError.value = undefined;
     saveFailed.value = false;
   }
   open.value = value;
@@ -85,7 +85,7 @@ async function saveTitle() {
             :disabled="saving"
             autofocus
             class="w-full"
-            @update:model-value="titleError = ''"
+            @update:model-value="titleError = undefined"
           />
         </UFormField>
         <p v-if="saveFailed" class="text-sm text-error" role="alert">
