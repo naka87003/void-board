@@ -1,6 +1,12 @@
+skills:
+  dirs:
+    - .agents/skills
 allowBuilds:
   esbuild: true
   vue-demi: true
   workerd: true
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
+permissions:
+  void:
+    skills: true
