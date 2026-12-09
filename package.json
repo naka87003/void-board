@@ -15,7 +15,7 @@
     "postinstall": "pnpm run prepare:types"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.163",
+    "@iconify-json/lucide": "^1.2.165",
     "@nuxt/ui": "^4.13.1",
     "@void/vue": "1.13.1",
     "@vueuse/core": "^15.1.0",
@@ -23,16 +23,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261202.1",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plus": "1.9.0",
     "void": "1.13.1",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "~3.3.14"
   },
   "engines": {
     "node": "^24.22.0 || >=26.12.0"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.28.0"
 }
