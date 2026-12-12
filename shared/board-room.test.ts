@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import boardRoom from "../routes/boards/[board].ws";
-import { BOARD_DELETED_CLOSE_CODE, type ServerMessage } from "./board";
+import { BOARD_DELETED_CLOSE_CODE, type Note, type ServerMessage } from "./board";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
@@ -16,7 +16,12 @@ function setupRoom() {
   };
   const peer = { id: "peer", send: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
   const connections = [closing, peer, sender];
-  const transaction = { delete: vi.fn().mockResolvedValue(true), get: vi.fn(), put: vi.fn() };
+  const transaction = {
+    delete: vi.fn().mockResolvedValue(true),
+    get: vi.fn(),
+    list: vi.fn(),
+    put: vi.fn(),
+  };
   const deleteAll = vi.fn().mockResolvedValue(undefined);
   const context = {
     connection: sender,
@@ -78,6 +83,42 @@ it("reports a failed move even when a peer cannot receive the drag cancellation"
     reason: "missing",
     requestId,
   });
+});
+
+it("saves new items above existing items and preserves their order on retry and edit", async () => {
+  const { context, peer, transaction } = setupRoom();
+  const content = { kind: "note", text: "New idea", color: "yellow" } satisfies Pick<
+    Note,
+    "kind" | "text" | "color"
+  >;
+  const note = { ...content, id, x: 40, y: 40 };
+  transaction.list.mockResolvedValue(
+    new Map([
+      ["item:legacy", { ...note, id: requestId }],
+      ["item:ordered", { ...note, id: senderId, stackOrder: 3 }],
+    ]),
+  );
+  const saved = { ...note, stackOrder: 4 };
+  const add = { type: "item.add", item: note, requestId } as const;
+
+  await onMessage(context, add);
+  expect(transaction.put).toHaveBeenCalledExactlyOnceWith(`item:${id}`, saved);
+  expect(peer.send).toHaveBeenLastCalledWith({ type: "item.updated", item: saved });
+
+  transaction.get.mockResolvedValue(saved);
+  await onMessage(context, add);
+  expect(transaction.put).toHaveBeenCalledTimes(1);
+  expect(peer.send).toHaveBeenLastCalledWith({ type: "item.updated", item: saved });
+
+  const text = "Edited idea";
+  await onMessage(context, {
+    type: "item.edit",
+    id,
+    content: { ...content, text },
+    baseContent: content,
+    requestId,
+  });
+  expect(transaction.put).toHaveBeenLastCalledWith(`item:${id}`, { ...saved, text });
 });
 
 it("saves a resize while preserving arrow style and rejects a stale second resize", async () => {

@@ -4,6 +4,7 @@ import {
   clientMessage,
   DEFAULT_BOARD_TITLE,
   serverMessage,
+  type BoardItem,
   type Note,
   type ServerMessage,
 } from "../../shared/board";
@@ -59,7 +60,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function createBoardConnection(initialBoard: { title: string; items: Note[] }) {
+function createBoardConnection(initialBoard: { title: string; items: BoardItem[] }) {
   socket.send.mockImplementation((message: unknown) => clientMessage.parse(message));
 
   const onError = vi.fn();
@@ -104,6 +105,33 @@ it("shows the loaded board before switching to the live snapshot", () => {
   expect(status.value).toBe("ready");
   expect(title.value).toBe("Retrospective");
   expect(items.value).toEqual([]);
+});
+
+it("keeps the same stacking order across initial load, live additions, and reconnect", () => {
+  const legacyBack = note;
+  const legacyFront = { ...note, id: peer };
+  const addedFirst = { ...note, id: secondRequestId, stackOrder: 1 };
+  const addedLast = { ...note, id: firstRequestId, stackOrder: 2 };
+  const title = DEFAULT_BOARD_TITLE;
+  const { items, receive, close } = createBoardConnection({
+    title,
+    items: [legacyFront, legacyBack],
+  });
+
+  expect(items.value).toEqual([legacyBack, legacyFront]);
+  receive({ type: "board.snapshot", title, items: [legacyBack, legacyFront] });
+  receive({ type: "item.updated", item: addedLast });
+  receive({ type: "item.updated", item: addedFirst });
+  const backToFront = [legacyBack, legacyFront, addedFirst, addedLast];
+  expect(items.value).toEqual(backToFront);
+
+  close();
+  receive({
+    type: "board.snapshot",
+    title,
+    items: [legacyBack, addedLast, legacyFront, addedFirst],
+  });
+  expect(items.value).toEqual(backToFront);
 });
 
 it("clears the deleted board and stops reconnecting", () => {

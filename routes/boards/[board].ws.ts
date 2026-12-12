@@ -161,11 +161,16 @@ export default defineRoom({
 
         if (event.type === "item.add") {
           if (existing) return { type: "item.updated", item: existing } as const;
-          const items = await txn.list({ prefix: itemPrefix, limit: MAX_ITEMS });
+          const items = await txn.list<BoardItem>({ prefix: itemPrefix, limit: MAX_ITEMS });
           if (items.size >= MAX_ITEMS) return { type: "board.error", reason: "full" } as const;
 
-          await txn.put(key, event.item);
-          return { type: "item.updated", item: event.item } as const;
+          let highestOrder = 0;
+          for (const item of items.values()) {
+            highestOrder = Math.max(highestOrder, item.stackOrder ?? 0);
+          }
+          const item = { ...event.item, stackOrder: highestOrder + 1 };
+          await txn.put(key, item);
+          return { type: "item.updated", item } as const;
         }
 
         if (!existing) return { type: "board.error", reason: "missing" } as const;
@@ -203,7 +208,7 @@ export default defineRoom({
         }
         let item;
         if (event.content.kind !== "line") {
-          item = { ...event.content, id, x: existing.x, y: existing.y };
+          item = { ...existing, ...event.content };
         } else if (existing.kind === "line") {
           item = { ...existing, ...event.content };
         } else {

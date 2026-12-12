@@ -1,5 +1,13 @@
 import { connect } from "void/ws";
-import { onMounted, onUnmounted, ref, shallowReactive, toValue, type MaybeRefOrGetter } from "vue";
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowReactive,
+  toValue,
+  type MaybeRefOrGetter,
+} from "vue";
 import {
   BOARD_DELETED_CLOSE_CODE,
   type BoardItem,
@@ -17,6 +25,11 @@ type PendingPosition = { position: ItemPosition; requestId: string; saveTimer: T
 const positionSaveTimeout = 10_000;
 const syncTimeout = 5_000;
 
+function compareStackOrder(a: BoardItem, b: BoardItem) {
+  // Items saved before stack orders use the original storage key order.
+  return (a.stackOrder ?? 0) - (b.stackOrder ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 export function useBoardConnection(
   board: string | null,
   initialBoard: { title: string; items: BoardItem[] },
@@ -32,7 +45,8 @@ export function useBoardConnection(
 ) {
   const status = ref<"connecting" | "ready" | "disconnected" | "deleted">("connecting");
   const title = ref(initialBoard.title);
-  const items = ref([...initialBoard.items]);
+  const boardItems = ref([...initialBoard.items]);
+  const items = computed(() => [...boardItems.value].sort(compareStackOrder));
   const updatesBeforeSnapshot: ServerMessage[] = [];
   const pendingPositions = shallowReactive(new Map<string, PendingPosition>());
   let sync: { requestId: string; timer: Timer; positions: [string, PendingPosition][] } | undefined;
@@ -62,7 +76,7 @@ export function useBoardConnection(
         case "board.snapshot":
           if (message.requestId && message.requestId !== sync?.requestId) break;
           title.value = message.title;
-          items.value = message.items;
+          boardItems.value = message.items;
           status.value = "ready";
           for (const update of updatesBeforeSnapshot.splice(0)) receiveMessage(update);
           if (message.requestId) finishSync();
@@ -72,11 +86,11 @@ export function useBoardConnection(
           title.value = message.title;
           break;
         case "item.updated": {
-          const index = items.value.findIndex(({ id }) => id === message.item.id);
+          const index = boardItems.value.findIndex(({ id }) => id === message.item.id);
           if (index === -1) {
-            items.value.push(message.item);
+            boardItems.value.push(message.item);
           } else {
-            items.value[index] = message.item;
+            boardItems.value[index] = message.item;
           }
           if (message.movedBy) {
             const pending = pendingPositions.get(message.item.id);
@@ -90,7 +104,7 @@ export function useBoardConnection(
         }
         case "item.removed":
           clearPendingPosition(message.id);
-          items.value = items.value.filter(({ id }) => id !== message.id);
+          boardItems.value = boardItems.value.filter(({ id }) => id !== message.id);
           if (message.requestId) callbacks.onRemove(message.requestId);
           break;
         case "board.error": {
@@ -123,7 +137,7 @@ export function useBoardConnection(
 
   function markDeleted() {
     status.value = "deleted";
-    items.value = [];
+    boardItems.value = [];
     socket?.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
     resetConnectionState();
   }

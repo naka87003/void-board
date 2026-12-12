@@ -131,6 +131,7 @@ const emit = defineEmits<{
 <style scoped>
 .board-item {
   position: absolute;
+  z-index: 0;
   display: flex;
   border-radius: 6px;
   overflow: hidden;
@@ -147,17 +148,8 @@ const emit = defineEmits<{
 .text-item button {
   pointer-events: auto;
 }
-.board-item.dragging,
-.board-item.remote-dragging,
-.board-item:focus-within,
-.board-item.selected {
-  z-index: 1;
-}
 .note:is(.dragging, .remote-dragging, :focus-within) {
   box-shadow: 0 8px 20px #0004;
-}
-.board-item:is(.dragging, .resizing) {
-  z-index: 2;
 }
 .item-content {
   color: inherit;

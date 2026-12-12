@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { BOARD_WIDTH, LINE_INSET, type BoardItem, type BoardLine } from "../../shared/board";
 import { useBoardItemInteractions } from "./board-item-interactions";
 import { useBoardPresence } from "./board-presence";
@@ -39,7 +39,7 @@ function setupInteractions(items: BoardItem[] = [note]) {
   const actions = useBoardItemInteractions(
     viewport,
     {
-      items: ref(items),
+      items: computed(() => items),
       status: ref("ready"),
       pendingPosition: () => undefined,
       presence,

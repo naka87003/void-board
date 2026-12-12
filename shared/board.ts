@@ -64,6 +64,7 @@ const boardItem = z.discriminatedUnion("kind", [
   textContent.extend({ id, ...position }),
   line,
 ]);
+const savedBoardItem = boardItem.and(z.object({ stackOrder: z.int().positive().optional() }));
 const cursor = z.object(boardPosition).nullable();
 const name = z
   .string()
@@ -99,12 +100,17 @@ export const serverMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("board.snapshot"),
     title: boardTitle,
-    items: z.array(boardItem),
+    items: z.array(savedBoardItem),
     requestId,
   }),
   z.object({ type: z.literal("board.title"), title: boardTitle }),
   z.object({ type: z.literal("board.deleted") }),
-  z.object({ type: z.literal("item.updated"), item: boardItem, movedBy: id.optional(), requestId }),
+  z.object({
+    type: z.literal("item.updated"),
+    item: savedBoardItem,
+    movedBy: id.optional(),
+    requestId,
+  }),
   z.object({ type: z.literal("item.removed"), id, requestId }),
   z.object({
     type: z.literal("board.error"),
@@ -124,7 +130,7 @@ export type LineStyle = z.infer<typeof lineStyle>;
 export type LineGeometry = z.infer<typeof linePosition>;
 export type ItemPosition = Pick<LineGeometry, "x" | "y"> & Partial<Pick<LineGeometry, "dx" | "dy">>;
 export type TextStyle = z.infer<typeof textStyle>;
-export type BoardItem = z.infer<typeof boardItem>;
+export type BoardItem = z.infer<typeof savedBoardItem>;
 export type BoardListEntry = { id: string; title: string; deletionPending: boolean };
 export type ItemContent = z.infer<typeof itemContent>;
 export type ClientMessage = z.infer<typeof clientMessage>;
