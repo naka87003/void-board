@@ -9,7 +9,15 @@ import {
 } from "../../shared/board";
 import { useBoardConnection } from "./board-connection";
 
-const socket = vi.hoisted(() => ({ on: vi.fn(), send: vi.fn(), close: vi.fn() }));
+type SocketListener =
+  | [event: "message", listener: (message: ServerMessage) => void]
+  | [event: "close", listener: (event: Pick<CloseEvent, "code">) => void];
+
+const socket = vi.hoisted(() => ({
+  on: vi.fn<(...args: SocketListener) => void>(),
+  send: vi.fn(),
+  close: vi.fn(),
+}));
 vi.mock("void/ws", () => ({ connect: () => socket }));
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -66,12 +74,10 @@ function createBoardConnection(initialBoard: { title: string; items: Note[] }) {
     onError,
   });
   connection.connectBoard();
-  const receive: (message: ServerMessage) => void = socket.on.mock.calls.find(
-    ([event]) => event === "message",
-  )![1];
-  const onClose: (event: { code: number }) => void = socket.on.mock.calls.find(
-    ([event]) => event === "close",
-  )![1];
+  const receive = socket.on.mock.calls.find((call) => call[0] === "message")?.[1];
+  const onClose = socket.on.mock.calls.find((call) => call[0] === "close")?.[1];
+  if (!receive || !onClose)
+    throw new Error("Expected message and close listeners to be registered");
   const close = (code = 1006) => onClose({ code });
   const receiveMessage = (message: ServerMessage) => receive(serverMessage.parse(message));
   return { ...connection, receive: receiveMessage, close, onError, onRemove, onSyncError };

@@ -57,13 +57,19 @@ function pointer(
   pointerType: "mouse" | "touch",
   clientX: number,
   timeStamp: number,
-  buttons = type === "pointerdown" || type === "pointermove" ? 1 : 0,
+  {
+    buttons = type === "pointerdown" || type === "pointermove" ? 1 : 0,
+    clientY = 40,
+  }: {
+    buttons?: number;
+    clientY?: number;
+  } = {},
 ) {
   return {
     type,
     pointerType,
     clientX,
-    clientY: 40,
+    clientY,
     timeStamp,
     isPrimary: true,
     button: 0,
@@ -130,7 +136,7 @@ it.each([
   interaction.startDrag(pointer("pointerdown", pointerType, 40, 100), note);
   interaction.updateDrag(pointer("pointermove", pointerType, 70, 120));
 
-  interaction.finishDrag(pointer(type, pointerType, 70, 140, buttons), note);
+  interaction.finishDrag(pointer(type, pointerType, 70, 140, { buttons }), note);
   interaction.finishDrag(pointer("lostpointercapture", pointerType, 70, 141), note);
 
   expect(interaction.moveItem).not.toHaveBeenCalled();
@@ -143,11 +149,11 @@ it("drags a line’s start past its end while keeping the end anchored", () => {
   const interaction = setupInteractions([line]);
   interaction.startResize(pointer("pointerdown", "mouse", 40, 100), line, "start");
   expect(interaction.resizingEnd(line.id)).toBe("start");
-  interaction.updateResize({ ...pointer("pointermove", "mouse", 160, 120), clientY: 90 });
+  interaction.updateResize(pointer("pointermove", "mouse", 160, 120, { clientY: 90 }));
 
   const geometry = { x: 160, y: 90, dx: -40, dy: -50 };
   expect(interaction.itemPosition(line)).toEqual(geometry);
-  interaction.finishResize({ ...pointer("pointerup", "mouse", 160, 140), clientY: 90 });
+  interaction.finishResize(pointer("pointerup", "mouse", 160, 140, { clientY: 90 }));
   expect(interaction.resizingEnd(line.id)).toBeUndefined();
 
   expect(interaction.resizeItem).toHaveBeenCalledExactlyOnceWith(line.id, geometry, {

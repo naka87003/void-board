@@ -1,10 +1,19 @@
 import { fileURLToPath } from "node:url";
 import ui from "@nuxt/ui/vite";
 import { voidVue } from "@void/vue/plugin";
-import { defineConfig } from "vite";
+import { defineConfig } from "vite-plus";
 import { voidPlugin } from "void";
 
 export default defineConfig({
+  lint: {
+    rules: {
+      "typescript/no-explicit-any": "error",
+      "typescript/no-unsafe-assignment": "error",
+    },
+    options: {
+      typeAware: true,
+    },
+  },
   plugins: [
     voidPlugin(),
     voidVue(),

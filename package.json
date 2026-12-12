@@ -8,6 +8,7 @@
     "build": "vp build",
     "prepare:types": "void prepare && node --input-type=module -e \"import { resolveConfig } from 'vite'; await resolveConfig({}, 'build')\"",
     "typecheck": "pnpm run prepare:types && vue-tsc --noEmit",
+    "lint": "vp lint",
     "test": "vp test",
     "fmt": "vp fmt",
     "deploy": "void deploy --platform cloudflare",
