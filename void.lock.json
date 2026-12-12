@@ -22,9 +22,7 @@
     "migrations": [
       {
         "tag": "void-ws-v1",
-        "new_sqlite_classes": [
-          "BoardsBoardWs"
-        ]
+        "new_sqlite_classes": ["BoardsBoardWs"]
       }
     ],
     "account_id": "86bfd357a565877a1c740653e8d4131d"

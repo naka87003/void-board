@@ -18,6 +18,7 @@ Choose a prefix that matches the change, such as `feat:`, `fix:`, `refactor:`,
   for all branches.
 
 <!--injected-by-void-v1.12.0-->
+
 ## Void
 
 - This project uses [Void](https://void.cloud), a full-stack Vite framework for Cloudflare Workers with file-based API routing, server-rendered pages, and typed backend services.
