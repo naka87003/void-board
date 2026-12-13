@@ -72,7 +72,7 @@ function createBoardConnection(initialBoard: { title: string; items: BoardItem[]
   const connection = useBoardConnection("board", initialBoard, () => "Guest", {
     onSnapshot: vi.fn(),
     onDisconnect: vi.fn(),
-    onSave: vi.fn(),
+    onItemSaved: vi.fn(),
     onRemove,
     onSyncError,
     onError,
@@ -129,14 +129,18 @@ it("keeps the same stacking order across initial load, live additions, and recon
   receive({ type: "board.snapshot", title, items: [legacyBack, legacyFront] });
   receive({ type: "item.updated", item: addedLast });
   receive({ type: "item.updated", item: addedFirst });
-  const backToFront = [legacyBack, legacyFront, addedFirst, addedLast];
+  expect(items.value).toEqual([legacyBack, legacyFront, addedFirst, addedLast]);
+
+  const sentToBack = { ...addedLast, stackOrder: -1 };
+  receive({ type: "item.updated", item: sentToBack });
+  const backToFront = [sentToBack, legacyBack, legacyFront, addedFirst];
   expect(items.value).toEqual(backToFront);
 
   close();
   receive({
     type: "board.snapshot",
     title,
-    items: [legacyBack, addedLast, legacyFront, addedFirst],
+    items: [legacyBack, sentToBack, legacyFront, addedFirst],
   });
   expect(items.value).toEqual(backToFront);
 });

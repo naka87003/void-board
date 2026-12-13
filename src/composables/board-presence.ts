@@ -16,10 +16,10 @@ export function useBoardPresence(
   name: MaybeRefOrGetter<string>,
 ) {
   const cursors = reactive(new Map<string, Omit<CursorMessage, "cursor"> & { cursor: Cursor }>());
-  const drags = reactive(new Map<string, DragMessage>());
+  const remoteDragsByPeer = reactive(new Map<string, DragMessage>());
 
-  const itemPreviews = computed(
-    () => new Map(Array.from(drags.values(), (drag) => [drag.id, drag])),
+  const remoteDragPreviews = computed(
+    () => new Map(Array.from(remoteDragsByPeer.values(), (drag) => [drag.id, drag])),
   );
 
   let cursor: Cursor | null = null;
@@ -45,8 +45,12 @@ export function useBoardPresence(
     if (cursor?.x === position?.x && cursor?.y === position?.y) return;
     cursor = position;
     cursorChanged = true;
-    if (position) schedule();
-    else flush();
+
+    if (position) {
+      schedule();
+    } else {
+      flush();
+    }
   }
 
   function updateName() {
@@ -77,25 +81,25 @@ export function useBoardPresence(
         break;
       case "presence.drag":
         // Use the latest preview if two peers are dragging the same item.
-        drags.delete(message.peer);
-        drags.set(message.peer, message);
+        remoteDragsByPeer.delete(message.peer);
+        remoteDragsByPeer.set(message.peer, message);
         break;
       case "presence.left":
         cursors.delete(message.peer);
-        drags.delete(message.peer);
+        remoteDragsByPeer.delete(message.peer);
         break;
       case "presence.drag-cancelled":
-        drags.delete(message.peer);
+        remoteDragsByPeer.delete(message.peer);
         break;
       case "item.updated":
-        if (message.movedBy && drags.get(message.movedBy)?.id === message.item.id) {
-          drags.delete(message.movedBy);
+        if (message.movedBy && remoteDragsByPeer.get(message.movedBy)?.id === message.item.id) {
+          remoteDragsByPeer.delete(message.movedBy);
         }
 
         break;
       case "item.removed":
-        for (const [peer, preview] of drags) {
-          if (preview.id === message.id) drags.delete(peer);
+        for (const [peer, preview] of remoteDragsByPeer) {
+          if (preview.id === message.id) remoteDragsByPeer.delete(peer);
         }
 
         break;
@@ -109,8 +113,8 @@ export function useBoardPresence(
     cursorChanged = false;
     endDrag();
     cursors.clear();
-    drags.clear();
+    remoteDragsByPeer.clear();
   }
 
-  return { cursors, itemPreviews, setCursor, updateName, setDrag, endDrag, receive, reset };
+  return { cursors, remoteDragPreviews, setCursor, updateName, setDrag, endDrag, receive, reset };
 }

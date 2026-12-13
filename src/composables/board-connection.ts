@@ -37,7 +37,7 @@ export function useBoardConnection(
   callbacks: {
     onSnapshot: () => void;
     onDisconnect: () => void;
-    onSave: (requestId: string, item: BoardItem) => void;
+    onItemSaved: (requestId: string, item: BoardItem) => void;
     onRemove: (requestId: string) => void;
     onSyncError: () => void;
     onError: (reason: BoardError, requestId?: string) => void;
@@ -45,8 +45,8 @@ export function useBoardConnection(
 ) {
   const status = ref<"connecting" | "ready" | "disconnected" | "deleted">("connecting");
   const title = ref(initialBoard.title);
-  const boardItems = ref([...initialBoard.items]);
-  const items = computed(() => [...boardItems.value].sort(compareStackOrder));
+  const confirmedItems = ref([...initialBoard.items]);
+  const items = computed(() => [...confirmedItems.value].sort(compareStackOrder));
   const updatesBeforeSnapshot: ServerMessage[] = [];
   const pendingPositions = shallowReactive(new Map<string, PendingPosition>());
   let sync: { requestId: string; timer: Timer; positions: [string, PendingPosition][] } | undefined;
@@ -72,6 +72,7 @@ export function useBoardConnection(
         return;
       }
 
+      // Confirmed moves and item removals also clear remote drag previews.
       presence.receive(message);
 
       switch (message.type) {
@@ -81,7 +82,7 @@ export function useBoardConnection(
         case "board.snapshot":
           if (message.requestId && message.requestId !== sync?.requestId) break;
           title.value = message.title;
-          boardItems.value = message.items;
+          confirmedItems.value = message.items;
           status.value = "ready";
           for (const update of updatesBeforeSnapshot.splice(0)) receiveMessage(update);
           if (message.requestId) finishSync();
@@ -92,12 +93,12 @@ export function useBoardConnection(
           break;
 
         case "item.updated": {
-          const index = boardItems.value.findIndex(({ id }) => id === message.item.id);
+          const index = confirmedItems.value.findIndex(({ id }) => id === message.item.id);
 
           if (index === -1) {
-            boardItems.value.push(message.item);
+            confirmedItems.value.push(message.item);
           } else {
-            boardItems.value[index] = message.item;
+            confirmedItems.value[index] = message.item;
           }
 
           if (message.movedBy) {
@@ -107,7 +108,7 @@ export function useBoardConnection(
               clearPendingPosition(message.item.id);
             }
           } else if (message.requestId) {
-            callbacks.onSave(message.requestId, message.item);
+            callbacks.onItemSaved(message.requestId, message.item);
           }
 
           break;
@@ -115,7 +116,7 @@ export function useBoardConnection(
 
         case "item.removed":
           clearPendingPosition(message.id);
-          boardItems.value = boardItems.value.filter(({ id }) => id !== message.id);
+          confirmedItems.value = confirmedItems.value.filter(({ id }) => id !== message.id);
           if (message.requestId) callbacks.onRemove(message.requestId);
           break;
 
@@ -154,7 +155,7 @@ export function useBoardConnection(
 
   function markDeleted() {
     status.value = "deleted";
-    boardItems.value = [];
+    confirmedItems.value = [];
     socket?.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
     resetConnectionState();
   }

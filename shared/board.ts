@@ -20,8 +20,8 @@ const boardTitle = z.string().trim().max(MAX_BOARD_TITLE);
 export const boardTitleForm = z.object({ title: boardTitle });
 
 export const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const id = z.string().regex(idPattern);
-const requestId = id.optional();
+const uuidSchema = z.string().regex(idPattern);
+const optionalRequestIdSchema = uuidSchema.optional();
 export const colors = ["yellow", "mint", "lilac", "peach"] as const;
 // Match the UTF-16 length limits used by the form inputs.
 const text = z.string().refine((value) => value.length <= MAX_TEXT);
@@ -67,16 +67,19 @@ const linePosition = z.object({
 });
 
 const lineGeometry = linePosition.refine(validLineGeometry);
-const note = noteContent.extend({ id, ...position });
-const line = lineContent.extend({ id, ...linePosition.shape }).refine(validLineGeometry);
+const note = noteContent.extend({ id: uuidSchema, ...position });
+
+const line = lineContent
+  .extend({ id: uuidSchema, ...linePosition.shape })
+  .refine(validLineGeometry);
 
 const boardItem = z.discriminatedUnion("kind", [
   note,
-  textContent.extend({ id, ...position }),
+  textContent.extend({ id: uuidSchema, ...position }),
   line,
 ]);
 
-const savedBoardItem = boardItem.and(z.object({ stackOrder: z.int().positive().optional() }));
+const savedBoardItem = boardItem.and(z.object({ stackOrder: z.int().optional() }));
 const cursor = z.object(boardPosition).nullable();
 
 const name = z
@@ -85,26 +88,37 @@ const name = z
   .min(1)
   .refine((value) => value.length <= MAX_NAME);
 
-const drag = { id, ...boardPosition };
+const drag = { id: uuidSchema, ...boardPosition };
 export const clientMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("board.sync"), requestId }),
-  z.object({ type: z.literal("item.add"), item: boardItem, requestId }),
+  z.object({ type: z.literal("board.sync"), requestId: optionalRequestIdSchema }),
+  z.object({ type: z.literal("item.add"), item: boardItem, requestId: optionalRequestIdSchema }),
   z.object({
     type: z.literal("item.edit"),
-    id,
+    id: uuidSchema,
     content: itemContent,
     baseContent: itemContent.nullable(),
-    requestId: id,
+    requestId: uuidSchema,
   }),
-  z.object({ type: z.literal("item.move"), id, ...boardPosition, requestId }),
+  z.object({
+    type: z.literal("item.move"),
+    id: uuidSchema,
+    ...boardPosition,
+    requestId: optionalRequestIdSchema,
+  }),
+  z.object({
+    type: z.literal("item.reorder"),
+    id: uuidSchema,
+    direction: z.enum(["front", "back"]),
+    requestId: optionalRequestIdSchema,
+  }),
   z.object({
     type: z.literal("item.resize"),
-    id,
+    id: uuidSchema,
     geometry: lineGeometry,
     base: lineGeometry,
-    requestId: id,
+    requestId: uuidSchema,
   }),
-  z.object({ type: z.literal("item.remove"), id, requestId: id }),
+  z.object({ type: z.literal("item.remove"), id: uuidSchema, requestId: uuidSchema }),
   z.object({ type: z.literal("presence.cursor"), name, cursor }),
   z.object({ type: z.literal("presence.drag"), ...drag }),
   z.object({ type: z.literal("presence.drag-cancelled") }),
@@ -115,27 +129,27 @@ export const serverMessage = z.discriminatedUnion("type", [
     type: z.literal("board.snapshot"),
     title: boardTitle,
     items: z.array(savedBoardItem),
-    requestId,
+    requestId: optionalRequestIdSchema,
   }),
   z.object({ type: z.literal("board.title"), title: boardTitle }),
   z.object({ type: z.literal("board.deleted") }),
   z.object({
     type: z.literal("item.updated"),
     item: savedBoardItem,
-    movedBy: id.optional(),
-    requestId,
+    movedBy: uuidSchema.optional(),
+    requestId: optionalRequestIdSchema,
   }),
-  z.object({ type: z.literal("item.removed"), id, requestId }),
+  z.object({ type: z.literal("item.removed"), id: uuidSchema, requestId: optionalRequestIdSchema }),
   z.object({
     type: z.literal("board.error"),
     reason: z.enum(["full", "missing", "kind", "conflict", "storage", "position"]),
-    requestId,
+    requestId: optionalRequestIdSchema,
   }),
   z.object({ type: z.literal("presence.request") }),
-  z.object({ type: z.literal("presence.cursor"), peer: id, name, cursor }),
-  z.object({ type: z.literal("presence.drag"), peer: id, ...drag }),
-  z.object({ type: z.literal("presence.drag-cancelled"), peer: id }),
-  z.object({ type: z.literal("presence.left"), peer: id }),
+  z.object({ type: z.literal("presence.cursor"), peer: uuidSchema, name, cursor }),
+  z.object({ type: z.literal("presence.drag"), peer: uuidSchema, ...drag }),
+  z.object({ type: z.literal("presence.drag-cancelled"), peer: uuidSchema }),
+  z.object({ type: z.literal("presence.left"), peer: uuidSchema }),
 ]);
 
 export type Note = z.infer<typeof note>;

@@ -93,7 +93,7 @@ export function useBoardItemInteractions(
   let firstClickItemId: string | undefined;
   let lastTap: { id: string; time: number; x: number; y: number } | undefined;
 
-  const { itemPreviews } = presence;
+  const { remoteDragPreviews } = presence;
 
   watch(items, (currentItems) => {
     const active = drag.value;
@@ -163,23 +163,31 @@ export function useBoardItemInteractions(
     }
   }
 
+  function hasPendingResize(id: string) {
+    return pendingPosition(id)?.dx !== undefined;
+  }
+
   function startDrag(event: PointerEvent, item: BoardItem) {
+    const { currentTarget } = event;
+
     if (
       !event.isPrimary ||
       event.button !== 0 ||
+      !(currentTarget instanceof Element) ||
       status.value !== "ready" ||
       drag.value ||
       resize.value ||
-      pendingPosition(item.id)?.dx !== undefined ||
+      hasPendingResize(item.id) ||
       !viewport.value
-    )
+    ) {
       return;
+    }
+
     ignorePointerClick = false;
     if (event.pointerType !== "touch") lastTap = undefined;
     const bounds = viewport.value.getBoundingClientRect();
     const { x, y } = itemPosition(item);
-    const button = event.currentTarget as HTMLElement;
-    button.setPointerCapture(event.pointerId);
+    currentTarget.setPointerCapture(event.pointerId);
     drag.value = {
       id: item.id,
       pointer: event.pointerId,
@@ -266,7 +274,7 @@ export function useBoardItemInteractions(
     if (resize.value?.id === item.id) return resize.value.geometry;
     if (drag.value?.id === item.id && drag.value.moved) return drag.value;
 
-    return pendingPosition(item.id) ?? itemPreviews.value.get(item.id) ?? item;
+    return pendingPosition(item.id) ?? remoteDragPreviews.value.get(item.id) ?? item;
   }
 
   function pointerOnBoard(event: PointerEvent) {
@@ -281,9 +289,11 @@ export function useBoardItemInteractions(
   }
 
   function startResize(event: PointerEvent, item: BoardLine, end: LineEnd) {
+    const { currentTarget } = event;
     if (
       !event.isPrimary ||
       event.button !== 0 ||
+      !(currentTarget instanceof Element) ||
       status.value !== "ready" ||
       drag.value ||
       resize.value ||
@@ -295,7 +305,7 @@ export function useBoardItemInteractions(
     if (!point) return;
     const { x, y, dx, dy } = item;
     const base = { x, y, dx, dy };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    currentTarget.setPointerCapture(event.pointerId);
     resize.value = {
       id: item.id,
       pointer: event.pointerId,
@@ -372,7 +382,7 @@ export function useBoardItemInteractions(
     if (!delta) return;
 
     event.preventDefault();
-    if (resize.value || pendingPosition(item.id)?.dx !== undefined) return;
+    if (resize.value || hasPendingResize(item.id)) return;
     const step = event.shiftKey ? 48 : 12;
     const { x, y } = pendingPosition(item.id) ?? item;
     const vector = item.kind === "line" ? item : undefined;
@@ -392,7 +402,7 @@ export function useBoardItemInteractions(
   }
 
   function isRemoteDragging(id: string) {
-    return drag.value?.id !== id && !pendingPosition(id) && itemPreviews.value.has(id);
+    return drag.value?.id !== id && !pendingPosition(id) && remoteDragPreviews.value.has(id);
   }
 
   return {

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { computed, ref } from "vue";
 import { BOARD_WIDTH, LINE_INSET, type BoardItem, type BoardLine } from "../../shared/board";
 import { useBoardItemInteractions } from "./board-item-interactions";
@@ -22,6 +22,17 @@ const line = {
   dx: 80,
   dy: 0,
 } satisfies BoardLine;
+
+class PointerTarget extends EventTarget {
+  setPointerCapture = vi.fn();
+}
+
+beforeEach(() => {
+  vi.stubGlobal("Element", PointerTarget);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function setupInteractions(items: BoardItem[] = [note]) {
   const viewport = ref({
@@ -79,7 +90,7 @@ function pointer(
     button: 0,
     buttons,
     pointerId: 1,
-    currentTarget: { setPointerCapture: vi.fn() },
+    currentTarget: new PointerTarget(),
   } as unknown as PointerEvent;
 }
 

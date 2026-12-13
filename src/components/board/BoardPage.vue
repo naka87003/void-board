@@ -2,6 +2,7 @@
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import { useEventListener, useSessionStorage, useTimeoutFn } from "@vueuse/core";
 import { computed, ref, shallowRef, useTemplateRef } from "vue";
 import { routeUrl } from "void/routes";
@@ -33,6 +34,7 @@ const boardId = board.id;
 type ItemChange = Extract<ClientMessage, { type: "item.add" | "item.edit" | "item.remove" }> & {
   requestId: string;
 };
+type OrderDirection = Extract<ClientMessage, { type: "item.reorder" }>["direction"];
 const canvas = useTemplateRef("canvas");
 const viewport = computed(() => canvas.value?.viewport);
 const editorOpen = ref(false);
@@ -76,7 +78,7 @@ const connection = useBoardConnection(boardId, board, displayName, {
   onSyncError() {
     feedback.value = { kind: "sync-error" };
   },
-  onSave(requestId, item) {
+  onItemSaved(requestId, item) {
     if (pendingChange.value?.kind !== "save" || requestId !== pendingChange.value.requestId) return;
     finishItemChange();
     const current = normalizedDraft.value;
@@ -161,6 +163,19 @@ const {
   },
 });
 
+const orderMenuItems = [
+  {
+    label: "Bring to front",
+    icon: "i-lucide-bring-to-front",
+    onSelect: () => reorderSelectedItem("front"),
+  },
+  {
+    label: "Send to back",
+    icon: "i-lucide-send-to-back",
+    onSelect: () => reorderSelectedItem("back"),
+  },
+];
+
 const statusLabel = computed(
   () =>
     ({
@@ -191,8 +206,18 @@ function send(message: ClientMessage) {
   return true;
 }
 
+function selectForOrder(id: string) {
+  clearSelection();
+  selectedItemId.value = id;
+}
+
+function reorderSelectedItem(direction: OrderDirection) {
+  const id = selectedItemId.value;
+  if (id) send({ type: "item.reorder", id, direction });
+}
+
 function editName(event: MouseEvent) {
-  dialogOpener = event.currentTarget as HTMLElement;
+  dialogOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
   choosingInitialName.value = false;
   nameDraft.value = displayName.value;
   nameDialogOpen.value = true;
@@ -290,7 +315,7 @@ function openEditor(event: MouseEvent, target: BoardItem | BoardItem["kind"]) {
     }
   }
 
-  dialogOpener = event.currentTarget as HTMLElement;
+  dialogOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
   originalContent.value = item && getItemContent(item);
   editConflict.value = false;
   itemError.value = "";
@@ -404,6 +429,15 @@ function removeItem() {
             :disabled="status !== 'ready'"
             @click="openEditor($event, 'line')"
           />
+          <UDropdownMenu :items="orderMenuItems" :disabled="status !== 'ready' || !selectedItemId">
+            <UButton
+              icon="i-lucide-layers"
+              label="Layer order"
+              color="neutral"
+              variant="outline"
+              :disabled="status !== 'ready' || !selectedItemId"
+            />
+          </UDropdownMenu>
         </div>
       </div>
 
@@ -426,11 +460,13 @@ function removeItem() {
           :dragging="isDragging(item.id)"
           :resizing-end="resizingEnd(item.id)"
           :remote-dragging="isRemoteDragging(item.id)"
+          :order-menu-items="orderMenuItems"
           @drag-start="startDrag($event, item)"
           @drag-move="updateDrag"
           @drag-end="finishDrag($event, item)"
           @move-with-key="moveWithKey($event, item)"
           @select="selectItem($event, item)"
+          @context-menu-open="selectForOrder(item.id)"
           @double-click="editOnDoubleClick($event, item)"
           @resize-start="(event, end) => item.kind === 'line' && startResize(event, item, end)"
           @resize-move="updateResize"

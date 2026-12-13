@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import boardRoom from "../routes/boards/[board].ws";
-import { BOARD_DELETED_CLOSE_CODE, type Note, type ServerMessage } from "./board";
+import { BOARD_DELETED_CLOSE_CODE, serverMessage, type Note, type ServerMessage } from "./board";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
@@ -166,6 +166,33 @@ it("saves a resize while preserving arrow style and rejects a stale second resiz
     reason: "conflict",
     requestId,
   });
+});
+
+it.each([
+  ["front", 4],
+  ["back", -3],
+] as const)("saves and broadcasts an item sent to the %s", async (direction, stackOrder) => {
+  const { context, sender, peer, transaction } = setupRoom();
+  const note = { id, kind: "note", text: "Idea", color: "yellow", x: 40, y: 40 } satisfies Note;
+  const updated = { ...note, stackOrder };
+  const message = { type: "item.updated", item: updated } as const;
+
+  const others = [
+    { ...note, id: requestId, stackOrder: -2 },
+    { ...note, id: senderId, stackOrder: 3 },
+  ];
+
+  transaction.get.mockResolvedValueOnce(note).mockResolvedValueOnce(updated);
+  transaction.list
+    .mockResolvedValueOnce(new Map([note, ...others].map((item) => [`item:${item.id}`, item])))
+    .mockResolvedValueOnce(new Map([updated, ...others].map((item) => [`item:${item.id}`, item])));
+
+  await onMessage(context, { type: "item.reorder", id, direction });
+  await onMessage(context, { type: "item.reorder", id, direction });
+
+  expect(transaction.put).toHaveBeenCalledExactlyOnceWith(`item:${id}`, updated);
+  expect(peer.send).toHaveBeenCalledWith(serverMessage.parse(message));
+  expect(sender.send).toHaveBeenCalledWith(message);
 });
 
 it("edits the style of an existing arrow without changing its geometry", async () => {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UContextMenu from "@nuxt/ui/components/ContextMenu.vue";
+import type { ContextMenuItem } from "@nuxt/ui/components/ContextMenu.vue";
 import { computed } from "vue";
 import {
   BOARD_WIDTH,
@@ -18,6 +20,7 @@ const props = defineProps<{
   dragging: boolean;
   resizingEnd?: (typeof lineEnds)[number];
   remoteDragging: boolean;
+  orderMenuItems: ContextMenuItem[];
 }>();
 
 const lineStyle = computed(() => {
@@ -42,6 +45,7 @@ const emit = defineEmits<{
   dragEnd: [event: PointerEvent];
   moveWithKey: [event: KeyboardEvent];
   select: [event: MouseEvent];
+  contextMenuOpen: [];
   doubleClick: [event: MouseEvent];
   resizeStart: [event: PointerEvent, end: (typeof lineEnds)[number]];
   resizeMove: [event: PointerEvent];
@@ -75,40 +79,46 @@ const emit = defineEmits<{
       ...lineStyle,
     }"
   >
-    <button
-      class="item-content"
-      type="button"
+    <UContextMenu
+      :items="orderMenuItems"
       :disabled="disabled"
-      :aria-pressed="selected"
-      :aria-label="item.kind === 'line' ? (item.arrow ? 'Arrow' : 'Line') : undefined"
-      :aria-keyshortcuts="
-        item.kind === 'line' ? 'Enter ArrowUp ArrowDown ArrowLeft ArrowRight' : 'Enter'
-      "
-      @pointerdown="emit('dragStart', $event)"
-      @pointermove="emit('dragMove', $event)"
-      @pointerup="emit('dragEnd', $event)"
-      @pointercancel="emit('dragEnd', $event)"
-      @lostpointercapture="emit('dragEnd', $event)"
-      @keydown="emit('moveWithKey', $event)"
-      @click="emit('select', $event)"
-      @dblclick="emit('doubleClick', $event)"
+      @update:open="(open) => open && emit('contextMenuOpen')"
     >
-      <span
-        v-if="item.kind !== 'line'"
-        class="item-text"
-        :style="
-          item.kind === 'text'
-            ? {
-                fontSize: `${item.style.size}px`,
-                fontWeight: item.style.bold ? 700 : 400,
-                textDecorationLine: item.style.underline ? 'underline' : undefined,
-              }
-            : undefined
+      <button
+        class="item-content"
+        type="button"
+        :disabled="disabled"
+        :aria-pressed="selected"
+        :aria-label="item.kind === 'line' ? (item.arrow ? 'Arrow' : 'Line') : undefined"
+        :aria-keyshortcuts="
+          item.kind === 'line' ? 'Enter ArrowUp ArrowDown ArrowLeft ArrowRight' : 'Enter'
         "
+        @pointerdown="emit('dragStart', $event)"
+        @pointermove="emit('dragMove', $event)"
+        @pointerup="emit('dragEnd', $event)"
+        @pointercancel="emit('dragEnd', $event)"
+        @lostpointercapture="emit('dragEnd', $event)"
+        @keydown="emit('moveWithKey', $event)"
+        @click="emit('select', $event)"
+        @dblclick="emit('doubleClick', $event)"
       >
-        {{ item.text }}
-      </span>
-    </button>
+        <span
+          v-if="item.kind !== 'line'"
+          class="item-text"
+          :style="
+            item.kind === 'text'
+              ? {
+                  fontSize: `${item.style.size}px`,
+                  fontWeight: item.style.bold ? 700 : 400,
+                  textDecorationLine: item.style.underline ? 'underline' : undefined,
+                }
+              : undefined
+          "
+        >
+          {{ item.text }}
+        </span>
+      </button>
+    </UContextMenu>
     <template v-if="item.kind === 'line'">
       <button
         v-for="end in lineEnds"

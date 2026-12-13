@@ -182,21 +182,36 @@ export default defineRoom({
 
         const existing = await txn.get<BoardItem>(key);
 
-        if (event.type === "item.add") {
-          if (existing) return { type: "item.updated", item: existing } as const;
+        if (event.type === "item.add" || event.type === "item.reorder") {
+          const adding = event.type === "item.add";
+          if (adding && existing) return { type: "item.updated", item: existing } as const;
+          const item = adding ? event.item : existing;
+          if (!item) return { type: "board.error", reason: "missing" } as const;
           const items = await txn.list<BoardItem>({ prefix: itemPrefix, limit: MAX_ITEMS });
-          if (items.size >= MAX_ITEMS) return { type: "board.error", reason: "full" } as const;
 
-          let highestOrder = 0;
-
-          for (const item of items.values()) {
-            highestOrder = Math.max(highestOrder, item.stackOrder ?? 0);
+          if (adding && items.size >= MAX_ITEMS) {
+            return { type: "board.error", reason: "full" } as const;
           }
 
-          const item = { ...event.item, stackOrder: highestOrder + 1 };
-          await txn.put(key, item);
+          const toBack = event.type === "item.reorder" && event.direction === "back";
+          let edge = 0;
 
-          return { type: "item.updated", item } as const;
+          for (const other of items.values()) {
+            if (other.id === id) continue;
+            const order = other.stackOrder ?? 0;
+            edge = toBack ? Math.min(edge, order) : Math.max(edge, order);
+          }
+
+          const stackOrder = edge + (toBack ? -1 : 1);
+
+          if (existing?.stackOrder === stackOrder) {
+            return { type: "item.updated", item: existing } as const;
+          }
+
+          const updated = { ...item, stackOrder };
+          await txn.put(key, updated);
+
+          return { type: "item.updated", item: updated } as const;
         }
 
         if (!existing) return { type: "board.error", reason: "missing" } as const;
