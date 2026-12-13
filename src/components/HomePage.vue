@@ -29,6 +29,7 @@ async function updateSession(mode: "sign-in" | "sign-out") {
   if (authPending.value) return;
   authPending.value = true;
   authError.value = "";
+
   try {
     if (mode === "sign-in") {
       const { data, error } = await auth.signIn.social({
@@ -37,6 +38,7 @@ async function updateSession(mode: "sign-in" | "sign-out") {
         errorCallbackURL: "/?signin=failed",
         disableRedirect: true,
       });
+
       if (error || !data?.url) throw new Error("GitHub authorization URL unavailable");
       window.location.assign(data.url);
     } else {
@@ -55,6 +57,7 @@ async function updateSession(mode: "sign-in" | "sign-out") {
 
 async function createBoard() {
   createFailed.value = false;
+
   try {
     await form.post();
   } catch {

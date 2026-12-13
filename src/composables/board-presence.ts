@@ -17,6 +17,7 @@ export function useBoardPresence(
 ) {
   const cursors = reactive(new Map<string, Omit<CursorMessage, "cursor"> & { cursor: Cursor }>());
   const drags = reactive(new Map<string, DragMessage>());
+
   const itemPreviews = computed(
     () => new Map(Array.from(drags.values(), (drag) => [drag.id, drag])),
   );
@@ -90,11 +91,13 @@ export function useBoardPresence(
         if (message.movedBy && drags.get(message.movedBy)?.id === message.item.id) {
           drags.delete(message.movedBy);
         }
+
         break;
       case "item.removed":
         for (const [peer, preview] of drags) {
           if (preview.id === message.id) drags.delete(peer);
         }
+
         break;
     }
   }

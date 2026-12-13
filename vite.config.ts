@@ -6,9 +6,23 @@ import { voidPlugin } from "void";
 
 export default defineConfig({
   lint: {
+    jsPlugins: [{ name: "@stylistic", specifier: "@stylistic/eslint-plugin" }],
     rules: {
       "typescript/no-explicit-any": "error",
       "typescript/no-unsafe-assignment": "error",
+      "@stylistic/padding-line-between-statements": [
+        "error",
+        {
+          blankLine: "always",
+          prev: "*",
+          next: ["return", "block-like", "multiline-const", "multiline-let"],
+        },
+        {
+          blankLine: "always",
+          prev: ["block-like", "multiline-const", "multiline-let"],
+          next: "*",
+        },
+      ],
     },
     options: {
       typeAware: true,

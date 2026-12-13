@@ -11,11 +11,13 @@ export type Props = InferProps<typeof loader>;
 
 export const loader = defineHandler(async (c) => {
   const user = getUser();
+
   if (!user) {
     return { account: null, signInFailed: c.req.query("signin") === "failed" };
   }
 
   setSession("first-primary");
+
   const ownedBoards = await db
     .select({ id: boards.id, title: boards.title, deletionPending: boards.deletionPending })
     .from(boards)
@@ -35,6 +37,7 @@ export const actions = {
       title: body.title || DEFAULT_BOARD_TITLE,
       createdAt: new Date(),
     });
+
     return c.redirect(routeUrl("/boards/[board]", { params: { board } }), 303);
   }),
 
@@ -42,11 +45,13 @@ export const actions = {
     async (c, { body }) => {
       const user = requireAuth(c);
       const ownedBoard = and(eq(boards.id, body.id), eq(boards.ownerId, user.id));
+
       const [pending] = await db
         .update(boards)
         .set({ deletionPending: true })
         .where(ownedBoard)
         .returning({ id: boards.id });
+
       if (!pending) return c.text("Board not found.", 404);
 
       try {

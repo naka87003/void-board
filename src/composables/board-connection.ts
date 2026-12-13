@@ -57,8 +57,10 @@ export function useBoardConnection(
     if (!board || !toValue(displayName) || socket) return;
 
     socket = connect("/boards/[board]", { params: { board } });
+
     function receiveMessage(message: ServerMessage) {
       if (status.value === "deleted") return;
+
       if (
         status.value !== "ready" &&
         (message.type === "board.title" ||
@@ -66,9 +68,12 @@ export function useBoardConnection(
           message.type === "item.removed")
       ) {
         updatesBeforeSnapshot.push(message);
+
         return;
       }
+
       presence.receive(message);
+
       switch (message.type) {
         case "board.deleted":
           markDeleted();
@@ -85,47 +90,59 @@ export function useBoardConnection(
         case "board.title":
           title.value = message.title;
           break;
+
         case "item.updated": {
           const index = boardItems.value.findIndex(({ id }) => id === message.item.id);
+
           if (index === -1) {
             boardItems.value.push(message.item);
           } else {
             boardItems.value[index] = message.item;
           }
+
           if (message.movedBy) {
             const pending = pendingPositions.get(message.item.id);
+
             if (pending && pending.requestId === message.requestId) {
               clearPendingPosition(message.item.id);
             }
           } else if (message.requestId) {
             callbacks.onSave(message.requestId, message.item);
           }
+
           break;
         }
+
         case "item.removed":
           clearPendingPosition(message.id);
           boardItems.value = boardItems.value.filter(({ id }) => id !== message.id);
           if (message.requestId) callbacks.onRemove(message.requestId);
           break;
+
         case "board.error": {
           if (sync && message.requestId === sync.requestId) {
             failSync();
             break;
           }
+
           for (const [id, pending] of pendingPositions) {
             if (pending.requestId !== message.requestId) continue;
             clearPendingPosition(id);
             callbacks.onError(message.reason);
+
             return;
           }
+
           callbacks.onError(message.reason, message.requestId);
           break;
         }
       }
     }
+
     socket.on("message", receiveMessage);
     socket.on("close", ({ code }) => {
       if (status.value === "deleted") return;
+
       if (code === BOARD_DELETED_CLOSE_CODE) {
         markDeleted();
       } else {
@@ -152,6 +169,7 @@ export function useBoardConnection(
   function sendMessage(message: ClientMessage) {
     if (!socket || status.value !== "ready") return false;
     socket.send(message);
+
     return true;
   }
 
@@ -181,16 +199,20 @@ export function useBoardConnection(
     const positions = Array.from(pendingPositions).filter(
       ([, pending]) => pending.saveTimer === undefined,
     );
+
     sync = { requestId, positions, timer: setTimeout(failSync, syncTimeout) };
   }
 
   function finishSync() {
     if (!sync) return;
     clearTimeout(sync.timer);
+
     for (const [id, pending] of sync.positions) {
       if (pendingPositions.get(id) === pending) clearPendingPosition(id);
     }
+
     sync = undefined;
+
     for (const pending of pendingPositions.values()) {
       if (pending.saveTimer !== undefined) continue;
       syncBoard();
@@ -221,13 +243,16 @@ export function useBoardConnection(
     if (!sendMessage(message)) return false;
     const { id } = message;
     clearPendingPosition(id);
+
     const saveTimer = setTimeout(() => {
       const pending = pendingPositions.get(id);
       if (!pending) return;
       pending.saveTimer = undefined;
       syncBoard();
     }, positionSaveTimeout);
+
     pendingPositions.set(id, { position, requestId: message.requestId, saveTimer });
+
     return true;
   }
 

@@ -12,6 +12,7 @@ const { boardId, title, disabled } = defineProps<{
   title: string;
   disabled: boolean;
 }>();
+
 const open = ref(false);
 const draft = ref("");
 const saving = ref(false);
@@ -24,6 +25,7 @@ function updateOpen(value: boolean) {
     titleError.value = undefined;
     saveFailed.value = false;
   }
+
   open.value = value;
 }
 
@@ -31,18 +33,22 @@ async function saveTitle() {
   if (saving.value) return;
   saveFailed.value = false;
   const result = boardTitleForm.safeParse({ title: draft.value });
+
   if (!result.success) {
     titleError.value = `Use ${MAX_BOARD_TITLE} characters or fewer.`;
+
     return;
   }
 
   saving.value = true;
+
   try {
     const response = await fetch(routeUrl("/boards/[board]", { params: { board: boardId } }), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(result.data),
     });
+
     if (response.ok) {
       open.value = false;
     } else {

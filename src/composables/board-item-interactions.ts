@@ -22,6 +22,7 @@ const arrowDirections: Partial<Record<string, [number, number]>> = {
 
 export function boundedPosition(x: number, y: number, vector?: Pick<LineGeometry, "dx" | "dy">) {
   const { minX, minY, maxX, maxY } = itemPositionLimits(vector);
+
   return {
     x: Math.round(Math.min(maxX, Math.max(minX, x))),
     y: Math.round(Math.min(maxY, Math.max(minY, y))),
@@ -35,10 +36,12 @@ function resizeLine(base: LineGeometry, end: LineEnd, x: number, y: number) {
     x: Math.round(Math.min(BOARD_WIDTH - LINE_INSET, Math.max(LINE_INSET, x))),
     y: Math.round(Math.min(BOARD_HEIGHT - LINE_INSET, Math.max(LINE_INSET, y))),
   };
+
   const geometry =
     end === "start"
       ? { ...point, dx: base.x + base.dx - point.x, dy: base.y + base.dy - point.y }
       : { x: base.x, y: base.y, dx: point.x - base.x, dy: point.y - base.y };
+
   return validLineGeometry(geometry) ? geometry : undefined;
 }
 
@@ -62,6 +65,7 @@ export function useBoardItemInteractions(
   }: { editItem: (event: MouseEvent, item: BoardItem) => void; onMove: () => void },
 ) {
   const selectedItemId = ref<string>();
+
   const drag = ref<{
     id: string;
     pointer: number;
@@ -74,6 +78,7 @@ export function useBoardItemInteractions(
     x: number;
     y: number;
   }>();
+
   const resize = ref<{
     id: string;
     pointer: number;
@@ -83,6 +88,7 @@ export function useBoardItemInteractions(
     offsetY: number;
     geometry: LineGeometry;
   }>();
+
   let ignorePointerClick = false;
   let firstClickItemId: string | undefined;
   let lastTap: { id: string; time: number; x: number; y: number } | undefined;
@@ -92,9 +98,11 @@ export function useBoardItemInteractions(
   watch(items, (currentItems) => {
     const active = drag.value;
     if (active && !currentItems.some((item) => item.id === active.id)) cancelDrag();
+
     if (resize.value && !currentItems.some((item) => item.id === resize.value?.id)) {
       resize.value = undefined;
     }
+
     if (selectedItemId.value && !currentItems.some((item) => item.id === selectedItemId.value)) {
       clearSelection();
     }
@@ -123,6 +131,7 @@ export function useBoardItemInteractions(
   function selectItem(event: MouseEvent, item: BoardItem) {
     if (event.detail !== 0 && ignorePointerClick) return;
     selectedItemId.value = item.id;
+
     if (event.detail === 0) {
       editItem(event, item);
     } else if (event.detail === 1) {
@@ -141,6 +150,7 @@ export function useBoardItemInteractions(
     // Touch browsers can dispatch mouse clicks after pointerup.
     ignorePointerClick = true;
     firstClickItemId = undefined;
+
     if (
       previous?.id === item.id &&
       time - previous.time <= 400 &&
@@ -187,6 +197,7 @@ export function useBoardItemInteractions(
   function updateDrag(event: PointerEvent) {
     const active = drag.value;
     if (!active || active.pointer !== event.pointerId || !viewport.value) return;
+
     if (!active.moved) {
       if (Math.hypot(event.clientX - active.origin.x, event.clientY - active.origin.y) < 5) return;
       active.moved = true;
@@ -196,6 +207,7 @@ export function useBoardItemInteractions(
       firstClickItemId = undefined;
       lastTap = undefined;
     }
+
     const bounds = viewport.value.getBoundingClientRect();
     Object.assign(
       active,
@@ -218,19 +230,25 @@ export function useBoardItemInteractions(
     } else {
       lastTap = undefined;
     }
+
     drag.value = undefined;
+
     if (!active.moved) {
       if (event.type === "pointerup" && event.pointerType === "touch") tapItem(event, item);
+
       return;
     }
 
     presence.endDrag();
+
     // Capture can be lost after release without this item receiving pointerup.
     // In that case, keep the last drag position instead of using the capture event's coordinates.
     const releasedWithoutPointerUp =
       event.type === "lostpointercapture" && event.pointerType === "mouse" && event.buttons === 0;
+
     const previous =
       pendingPosition(active.id) ?? items.value.find((item) => item.id === active.id);
+
     if (
       (event.type === "pointerup" || releasedWithoutPointerUp) &&
       previous &&
@@ -247,6 +265,7 @@ export function useBoardItemInteractions(
   function itemPosition(item: BoardItem): ItemPosition {
     if (resize.value?.id === item.id) return resize.value.geometry;
     if (drag.value?.id === item.id && drag.value.moved) return drag.value;
+
     return pendingPosition(item.id) ?? itemPreviews.value.get(item.id) ?? item;
   }
 
@@ -254,6 +273,7 @@ export function useBoardItemInteractions(
     const element = viewport.value;
     if (!element) return;
     const bounds = element.getBoundingClientRect();
+
     return {
       x: event.clientX - bounds.left - element.clientLeft + element.scrollLeft,
       y: event.clientY - bounds.top - element.clientTop + element.scrollTop,
@@ -292,12 +312,14 @@ export function useBoardItemInteractions(
     if (active?.pointer !== event.pointerId) return;
     const point = pointerOnBoard(event);
     if (!point) return;
+
     const geometry = resizeLine(
       active.base,
       active.end,
       point.x - active.offsetX,
       point.y - active.offsetY,
     );
+
     if (geometry) active.geometry = geometry;
   }
 
@@ -333,12 +355,14 @@ export function useBoardItemInteractions(
     const { x, y, dx, dy } = item;
     const base = { x, y, dx, dy };
     const step = event.shiftKey ? 48 : 12;
+
     const geometry = resizeLine(
       base,
       end,
       (end === "start" ? x : x + dx) + delta[0] * step,
       (end === "start" ? y : y + dy) + delta[1] * step,
     );
+
     if (geometry && !sameLineGeometry(geometry, base) && resizeItem(item.id, geometry, base))
       onMove();
   }
@@ -352,6 +376,7 @@ export function useBoardItemInteractions(
     const step = event.shiftKey ? 48 : 12;
     const { x, y } = pendingPosition(item.id) ?? item;
     const vector = item.kind === "line" ? item : undefined;
+
     if (moveItem(item.id, boundedPosition(x + delta[0] * step, y + delta[1] * step, vector))) {
       selectedItemId.value = item.id;
       onMove();

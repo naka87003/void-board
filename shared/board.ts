@@ -26,51 +26,65 @@ export const colors = ["yellow", "mint", "lilac", "peach"] as const;
 // Match the UTF-16 length limits used by the form inputs.
 const text = z.string().refine((value) => value.length <= MAX_TEXT);
 const noteContent = z.object({ kind: z.literal("note"), text, color: z.enum(colors) });
+
 const textStyle = z.object({
   size: z.literal(TEXT_FONT_SIZES),
   bold: z.boolean(),
   underline: z.boolean(),
 });
+
 export const DEFAULT_TEXT_STYLE = { size: 18, bold: false, underline: false } satisfies TextStyle;
+
 const textContent = z.object({
   kind: z.literal("text"),
   text,
   style: textStyle,
 });
+
 const lineStyle = z.object({ width: z.literal(LINE_WIDTHS), pattern: z.enum(LINE_PATTERNS) });
 export const DEFAULT_LINE_STYLE = { width: 2, pattern: "solid" } satisfies LineStyle;
+
 const lineContent = z.object({
   kind: z.literal("line"),
   arrow: z.boolean(),
   style: lineStyle.optional(),
 });
+
 const itemContent = z.discriminatedUnion("kind", [noteContent, textContent, lineContent]);
 const coordinate = (maximum: number) => z.int().min(0).max(maximum);
+
 const position = {
   x: coordinate(BOARD_WIDTH - NOTE_WIDTH),
   y: coordinate(BOARD_HEIGHT - NOTE_HEIGHT),
 };
+
 const boardPosition = { x: coordinate(BOARD_WIDTH), y: coordinate(BOARD_HEIGHT) };
+
 const linePosition = z.object({
   ...boardPosition,
   dx: z.int().min(-BOARD_WIDTH).max(BOARD_WIDTH),
   dy: z.int().min(-BOARD_HEIGHT).max(BOARD_HEIGHT),
 });
+
 const lineGeometry = linePosition.refine(validLineGeometry);
 const note = noteContent.extend({ id, ...position });
 const line = lineContent.extend({ id, ...linePosition.shape }).refine(validLineGeometry);
+
 const boardItem = z.discriminatedUnion("kind", [
   note,
   textContent.extend({ id, ...position }),
   line,
 ]);
+
 const savedBoardItem = boardItem.and(z.object({ stackOrder: z.int().positive().optional() }));
 const cursor = z.object(boardPosition).nullable();
+
 const name = z
   .string()
   .trim()
   .min(1)
   .refine((value) => value.length <= MAX_NAME);
+
 const drag = { id, ...boardPosition };
 export const clientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("board.sync"), requestId }),
@@ -140,6 +154,7 @@ export type Cursor = NonNullable<z.infer<typeof cursor>>;
 export function itemPositionLimits(vector?: Pick<LineGeometry, "dx" | "dy">) {
   if (!vector)
     return { minX: 0, minY: 0, maxX: BOARD_WIDTH - NOTE_WIDTH, maxY: BOARD_HEIGHT - NOTE_HEIGHT };
+
   return {
     minX: LINE_INSET - Math.min(vector.dx, 0),
     minY: LINE_INSET - Math.min(vector.dy, 0),
@@ -153,6 +168,7 @@ export function validItemPosition(
   vector?: Pick<LineGeometry, "dx" | "dy">,
 ) {
   const { minX, minY, maxX, maxY } = itemPositionLimits(vector);
+
   return x >= minX && x <= maxX && y >= minY && y <= maxY;
 }
 
@@ -173,14 +189,17 @@ export function sameItemContent(first: ItemContent, second: ItemContent) {
     if (first.kind !== "line" || second.kind !== "line") return false;
     const firstStyle = first.style ?? DEFAULT_LINE_STYLE;
     const secondStyle = second.style ?? DEFAULT_LINE_STYLE;
+
     return (
       first.arrow === second.arrow &&
       firstStyle.width === secondStyle.width &&
       firstStyle.pattern === secondStyle.pattern
     );
   }
+
   if (first.text !== second.text) return false;
   if (first.kind === "note" && second.kind === "note") return first.color === second.color;
+
   return (
     first.kind === "text" &&
     second.kind === "text" &&

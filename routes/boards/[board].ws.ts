@@ -21,12 +21,14 @@ const deletingRooms = new WeakSet<DurableObjectStorage>();
 
 async function readItems(storage: DurableObjectStorage) {
   const items = await storage.list<BoardItem>({ prefix: itemPrefix });
+
   return [...items.values()];
 }
 
 async function readBoard(storage: DurableObjectStorage, boardId: string) {
   const [board, items] = await Promise.all([findBoard(boardId), readItems(storage)]);
   if (!board || deletingRooms.has(storage)) return;
+
   return { title: board.title, items };
 }
 
@@ -49,18 +51,22 @@ export default defineRoom({
   actions: {
     async getItems(ctx) {
       const items = await readItems(ctx.storage);
+
       return deletingRooms.has(ctx.storage) ? null : items;
     },
 
     async setTitle(ctx, name: string) {
       const title = name || DEFAULT_BOARD_TITLE;
+
       const updated = await db
         .update(boards)
         .set({ title })
         .where(activeBoard(ctx.params.board))
         .returning({ id: boards.id });
+
       if (updated.length === 0) return false;
       await notifyPeers(ctx.room, { type: "board.title", title });
+
       return true;
     },
 
@@ -88,12 +94,15 @@ export default defineRoom({
 
   async onConnect(ctx) {
     const board = await readBoard(ctx.storage, ctx.params.board);
+
     if (!board) {
       ctx.connection.setState("deleted");
       await ctx.connection.send({ type: "board.deleted" });
       ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+
       return;
     }
+
     await ctx.connection.send({ type: "board.snapshot", ...board });
     await ctx.room.broadcast({ type: "presence.request" }, [ctx.connection.id]);
   },
@@ -108,12 +117,16 @@ export default defineRoom({
   async onMessage(ctx, event) {
     if (ctx.connection.state === "deleted" || deletingRooms.has(ctx.storage)) {
       ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+
       return;
     }
+
     const peer = ctx.connection.id;
+
     switch (event.type) {
       case "board.sync": {
         let board;
+
         try {
           board = await readBoard(ctx.storage, ctx.params.board);
         } catch (error) {
@@ -123,23 +136,30 @@ export default defineRoom({
             reason: "storage",
             requestId: event.requestId,
           });
+
           return;
         }
+
         if (!board) {
           ctx.connection.close(BOARD_DELETED_CLOSE_CODE, "Board deleted");
+
           return;
         }
+
         await ctx.connection.send({
           type: "board.snapshot",
           ...board,
           requestId: event.requestId,
         });
+
         return;
       }
+
       case "presence.cursor":
       case "presence.drag":
       case "presence.drag-cancelled":
         await ctx.room.broadcast({ ...event, peer }, [peer]);
+
         return;
     }
 
@@ -148,12 +168,15 @@ export default defineRoom({
     const requestId = event.requestId;
 
     let result;
+
     try {
       // Keep the capacity check and each item change atomic across live connections.
       result = await ctx.storage.transaction(async (txn) => {
         if (deletingRooms.has(ctx.storage)) return;
+
         if (event.type === "item.remove") {
           await txn.delete(key);
+
           return { type: "item.removed", id } as const;
         }
 
@@ -165,11 +188,14 @@ export default defineRoom({
           if (items.size >= MAX_ITEMS) return { type: "board.error", reason: "full" } as const;
 
           let highestOrder = 0;
+
           for (const item of items.values()) {
             highestOrder = Math.max(highestOrder, item.stackOrder ?? 0);
           }
+
           const item = { ...event.item, stackOrder: highestOrder + 1 };
           await txn.put(key, item);
+
           return { type: "item.updated", item } as const;
         }
 
@@ -177,36 +203,47 @@ export default defineRoom({
 
         if (event.type === "item.move") {
           const item = { ...existing, x: event.x, y: event.y };
+
           if (!validItemPosition(item, item.kind === "line" ? item : undefined)) {
             return { type: "board.error", reason: "position" } as const;
           }
+
           await txn.put(key, item);
+
           return { type: "item.updated", item, movedBy: peer } as const;
         }
 
         if (event.type === "item.resize") {
           if (existing.kind !== "line") return { type: "board.error", reason: "kind" } as const;
+
           if (sameLineGeometry(existing, event.geometry)) {
             return { type: "item.updated", item: existing, movedBy: peer } as const;
           }
+
           if (!sameLineGeometry(existing, event.base)) {
             return { type: "board.error", reason: "conflict" } as const;
           }
+
           const item = { ...existing, ...event.geometry };
           await txn.put(key, item);
+
           return { type: "item.updated", item, movedBy: peer } as const;
         }
 
         if (event.content.kind !== existing.kind) {
           return { type: "board.error", reason: "kind" } as const;
         }
+
         if (sameItemContent(existing, event.content)) {
           return { type: "item.updated", item: existing } as const;
         }
+
         if (event.baseContent && !sameItemContent(existing, event.baseContent)) {
           return { type: "board.error", reason: "conflict" } as const;
         }
+
         let item;
+
         if (event.content.kind !== "line") {
           item = { ...existing, ...event.content };
         } else if (existing.kind === "line") {
@@ -214,7 +251,9 @@ export default defineRoom({
         } else {
           return { type: "board.error", reason: "kind" } as const;
         }
+
         await txn.put(key, item);
+
         return { type: "item.updated", item } as const;
       });
     } catch (error) {
@@ -228,6 +267,7 @@ export default defineRoom({
       if (event.type === "item.move") {
         await notifyPeers(ctx.room, { type: "presence.drag-cancelled", peer }, peer);
       }
+
       await ctx.connection.send({ ...result, requestId });
     } else if (requestId) {
       await Promise.allSettled([

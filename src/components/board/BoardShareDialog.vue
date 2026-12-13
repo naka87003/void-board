@@ -8,6 +8,7 @@ import { ref, useTemplateRef } from "vue";
 const { url } = defineProps<{ url: string }>();
 const shareLink = useTemplateRef("shareLink");
 const shareStatus = ref("");
+
 const modalContent = {
   onPointerDownOutside: (event: Event) => event.preventDefault(),
   onOpenAutoFocus: focusBoardLink,

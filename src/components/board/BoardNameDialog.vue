@@ -8,6 +8,7 @@ import { MAX_NAME } from "../../../shared/board";
 defineProps<{ initial: boolean }>();
 const open = defineModel<boolean>("open", { required: true });
 const draft = defineModel<string>("draft", { required: true });
+
 const emit = defineEmits<{
   save: [name: string];
   closeAutoFocus: [event: Event];

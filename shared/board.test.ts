@@ -26,7 +26,9 @@ const note = {
   x: BOARD_WIDTH - NOTE_WIDTH,
   y: BOARD_HEIGHT - NOTE_HEIGHT,
 } satisfies Note;
+
 const requestId = "00000000-0000-4000-8000-000000000002";
+
 const textItem = {
   kind: "text",
   id: "00000000-0000-4000-8000-000000000003",
@@ -35,6 +37,7 @@ const textItem = {
   x: note.x,
   y: note.y,
 } satisfies BoardItem;
+
 const line = {
   kind: "line",
   arrow: true,
@@ -87,11 +90,13 @@ describe("client messages", () => {
 
   it("preserves text formatting in add and edit messages", () => {
     const add = { type: "item.add", item: textItem, requestId };
+
     const content = {
       kind: "text",
       text: "Decisions",
       style: { size: 14, bold: false, underline: true },
     };
+
     const baseContent = { kind: textItem.kind, text: textItem.text, style: textItem.style };
     const edit = { type: "item.edit", id: textItem.id, content, baseContent, requestId };
 
@@ -117,6 +122,7 @@ describe("client messages", () => {
   it("validates both endpoints in line additions and resize messages", () => {
     const add = { type: "item.add", item: line };
     const base = { x: line.x, y: line.y, dx: line.dx, dy: line.dy };
+
     const resize = {
       type: "item.resize",
       id: line.id,
@@ -124,6 +130,7 @@ describe("client messages", () => {
       base,
       requestId,
     };
+
     expect(clientMessage.parse(add)).toEqual(add);
     expect(clientMessage.parse(resize)).toEqual(resize);
     expect(clientMessage.safeParse({ ...add, item: { ...line, dx: -100 } }).success).toBe(false);

@@ -27,9 +27,11 @@ const { editing, pending } = defineProps<{
   pending?: "save" | "delete";
   error: string;
 }>();
+
 const busy = computed(() => pending !== undefined);
 const open = defineModel<boolean>("open", { required: true });
 const draft = defineModel<BoardItem | undefined>("draft", { required: true });
+
 const emit = defineEmits<{
   save: [];
   overwrite: [];
@@ -39,28 +41,37 @@ const emit = defineEmits<{
 
 const colorOptions = colors.map((value) => ({ value, ...noteColors[value] }));
 const sizeOptions = TEXT_FONT_SIZES.map((value) => ({ value, label: `${value} px` }));
+
 const lineOptions = [
   { value: "line" as const, label: "Line" },
   { value: "arrow" as const, label: "Arrow" },
 ];
+
 const lineWidthLabels = { 1: "Thin", 2: "Standard", 4: "Thick" };
+
 const lineWidthOptions = LINE_WIDTHS.map((value) => ({
   value,
   label: lineWidthLabels[value],
 }));
+
 const linePatternOptions = LINE_PATTERNS.map((value) => ({
   value,
   label: value === "solid" ? "Solid" : "Dashed",
 }));
+
 const draftLineStyle = computed(() =>
   draft.value?.kind === "line" ? (draft.value.style ?? DEFAULT_LINE_STYLE) : DEFAULT_LINE_STYLE,
 );
+
 const canSave = computed(() => draft.value?.kind === "line" || Boolean(draft.value?.text.trim()));
+
 const title = computed(() => {
   if (draft.value?.kind === "line") return editing ? "Edit line" : "Add line";
   if (draft.value?.kind === "text") return editing ? "Edit text" : "Add text";
+
   return editing ? "Edit sticky note" : "New sticky note";
 });
+
 const modalContent = {
   onPointerDownOutside: (event: Event) => event.preventDefault(),
   onCloseAutoFocus: (event: Event) => emit("closeAutoFocus", event),

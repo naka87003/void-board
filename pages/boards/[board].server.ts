@@ -13,14 +13,17 @@ export const loader = defineHandler(async (c) => {
   const boardId = c.req.param("board");
   setSession("first-primary");
   const board = boardId && (await findBoard(boardId));
+
   if (boardId && board) {
     const items = await getRoom("/boards/[board]", {
       params: { board: boardId },
     }).actions.getItems();
+
     if (items) return { board: { id: boardId, title: board.title, items } };
   }
 
   c.status(404);
+
   return { board: null };
 });
 
@@ -31,6 +34,8 @@ export const action = defineHandler.withValidator({ body: boardTitleForm })(asyn
   const updated = await getRoom("/boards/[board]", { params: { board } }).actions.setTitle(
     body.title,
   );
+
   if (!updated) return c.text("Board not found.", 404);
+
   return c.json({ success: true });
 });

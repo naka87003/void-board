@@ -19,6 +19,7 @@ const socket = vi.hoisted(() => ({
   send: vi.fn(),
   close: vi.fn(),
 }));
+
 vi.mock("void/ws", () => ({ connect: () => socket }));
 vi.mock("vue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue")>()),
@@ -34,6 +35,7 @@ const note = {
   x: 10,
   y: 20,
 } satisfies Note;
+
 const peer = "00000000-0000-4000-8000-000000000002";
 const first = { x: 30, y: 40 };
 const second = { x: 50, y: 60 };
@@ -66,6 +68,7 @@ function createBoardConnection(initialBoard: { title: string; items: BoardItem[]
   const onError = vi.fn();
   const onRemove = vi.fn();
   const onSyncError = vi.fn();
+
   const connection = useBoardConnection("board", initialBoard, () => "Guest", {
     onSnapshot: vi.fn(),
     onDisconnect: vi.fn(),
@@ -74,6 +77,7 @@ function createBoardConnection(initialBoard: { title: string; items: BoardItem[]
     onSyncError,
     onError,
   });
+
   connection.connectBoard();
   const receive = socket.on.mock.calls.find((call) => call[0] === "message")?.[1];
   const onClose = socket.on.mock.calls.find((call) => call[0] === "close")?.[1];
@@ -81,12 +85,14 @@ function createBoardConnection(initialBoard: { title: string; items: BoardItem[]
     throw new Error("Expected message and close listeners to be registered");
   const close = (code = 1006) => onClose({ code });
   const receiveMessage = (message: ServerMessage) => receive(serverMessage.parse(message));
+
   return { ...connection, receive: receiveMessage, close, onError, onRemove, onSyncError };
 }
 
 function connectToBoard() {
   const connection = createBoardConnection({ title: DEFAULT_BOARD_TITLE, items: [] });
   connection.receive({ type: "board.snapshot", title: DEFAULT_BOARD_TITLE, items: [note] });
+
   return connection;
 }
 
@@ -113,6 +119,7 @@ it("keeps the same stacking order across initial load, live additions, and recon
   const addedFirst = { ...note, id: secondRequestId, stackOrder: 1 };
   const addedLast = { ...note, id: firstRequestId, stackOrder: 2 };
   const title = DEFAULT_BOARD_TITLE;
+
   const { items, receive, close } = createBoardConnection({
     title,
     items: [legacyFront, legacyBack],
@@ -149,6 +156,7 @@ it("keeps changes received before the first snapshot", () => {
     title: "Planning",
     items: [note],
   });
+
   const added = { ...note, id: peer, text: "Another idea" };
 
   receive({ type: "board.title", title: "Retrospective" });
@@ -239,6 +247,7 @@ describe("pending item moves", () => {
   it("clears the pending position on a matching error or disconnect", () => {
     const { close, items, onError, pendingPosition, receive, moveItem, onSyncError } =
       connectToBoard();
+
     moveItem(note.id, first);
     moveItem(note.id, second);
     receive({ type: "board.error", reason: "storage", requestId: firstRequestId });

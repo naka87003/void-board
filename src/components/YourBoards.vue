@@ -27,6 +27,7 @@ async function deleteBoard() {
   if (!selected.value || form.pending) return;
   form.data.id = selected.value.id;
   deleteFailed.value = false;
+
   try {
     await form.post();
     if (form.wasSuccessful) selected.value = undefined;

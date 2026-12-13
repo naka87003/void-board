@@ -24,6 +24,7 @@ const lineStyle = computed(() => {
   if (props.item.kind !== "line") return;
   const dx = props.position.dx ?? props.item.dx;
   const dy = props.position.dy ?? props.item.dy;
+
   return {
     "--line-length": `${Math.hypot(dx, dy)}px`,
     "--line-angle": `${Math.atan2(dy, dx)}rad`,
@@ -32,6 +33,7 @@ const lineStyle = computed(() => {
     "--line-dy": `${dy}px`,
   };
 });
+
 const lineEnds = ["start", "end"] as const;
 
 const emit = defineEmits<{

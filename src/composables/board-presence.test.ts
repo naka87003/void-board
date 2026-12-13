@@ -50,6 +50,7 @@ describe("board presence", () => {
       () => true,
       () => "Guest",
     );
+
     const first = { type: "presence.drag", peer, id, x: 10, y: 20 } as const;
     const latest = { ...first, peer: otherPeer, x: 30 };
 
@@ -73,12 +74,14 @@ describe("board presence", () => {
       () => true,
       () => "Guest",
     );
+
     const cursor = {
       type: "presence.cursor",
       peer,
       name: "Guest",
       cursor: { x: 10, y: 20 },
     } as const;
+
     const drag = { type: "presence.drag", peer, id, x: 10, y: 20 } as const;
 
     presence.receive(cursor);

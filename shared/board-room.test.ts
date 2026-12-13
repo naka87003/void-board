@@ -9,20 +9,25 @@ const onMessage = boardRoom.onMessage!;
 
 function setupRoom() {
   const sender = { id: senderId, send: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
+
   const closing = {
     id: "closing",
     send: vi.fn().mockRejectedValue(new Error("Socket closed")),
     close: vi.fn(),
   };
+
   const peer = { id: "peer", send: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
   const connections = [closing, peer, sender];
+
   const transaction = {
     delete: vi.fn().mockResolvedValue(true),
     get: vi.fn(),
     list: vi.fn(),
     put: vi.fn(),
   };
+
   const deleteAll = vi.fn().mockResolvedValue(undefined);
+
   const context = {
     connection: sender,
     room: {
@@ -55,6 +60,7 @@ it("clears board storage and discards messages from sockets being closed", async
     expect(connection.send).toHaveBeenCalledWith({ type: "board.deleted" });
     expect(connection.close).toHaveBeenCalledWith(BOARD_DELETED_CLOSE_CODE, "Board deleted");
   }
+
   expect(deleteAll).toHaveBeenCalledOnce();
   expect(transaction.delete).not.toHaveBeenCalled();
 });
@@ -87,10 +93,12 @@ it("reports a failed move even when a peer cannot receive the drag cancellation"
 
 it("saves new items above existing items and preserves their order on retry and edit", async () => {
   const { context, peer, transaction } = setupRoom();
+
   const content = { kind: "note", text: "New idea", color: "yellow" } satisfies Pick<
     Note,
     "kind" | "text" | "color"
   >;
+
   const note = { ...content, id, x: 40, y: 40 };
   transaction.list.mockResolvedValue(
     new Map([
@@ -125,6 +133,7 @@ it("saves a resize while preserving arrow style and rejects a stale second resiz
   const { context, sender, peer, transaction } = setupRoom();
   const base = { x: 40, y: 40, dx: 120, dy: 0 };
   const geometry = { x: 50, y: 100, dx: 110, dy: -60 };
+
   const line = {
     kind: "line",
     arrow: true,
@@ -132,6 +141,7 @@ it("saves a resize while preserving arrow style and rejects a stale second resiz
     id,
     ...base,
   } as const;
+
   const resized = { ...line, ...geometry };
   transaction.get.mockResolvedValueOnce(line).mockResolvedValueOnce(resized);
 

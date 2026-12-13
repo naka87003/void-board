@@ -8,5 +8,6 @@ export function activeBoard(id: string) {
 
 export async function findBoard(id: string) {
   if (!idPattern.test(id)) return;
+
   return db.select({ title: boards.title }).from(boards).where(activeBoard(id)).get();
 }

@@ -12,6 +12,7 @@ const note = {
   x: 20,
   y: 20,
 } satisfies BoardItem;
+
 const line = {
   id: "00000000-0000-4000-8000-000000000002",
   kind: "line",
@@ -30,12 +31,14 @@ function setupInteractions(items: BoardItem[] = [note]) {
     clientLeft: 0,
     clientTop: 0,
   } as HTMLDivElement);
+
   const sendMessage = vi.fn(() => true);
   const moveItem = vi.fn(() => true);
   const resizeItem = vi.fn(() => true);
   const editItem = vi.fn();
   const presence = useBoardPresence(sendMessage, () => "Guest");
   vi.spyOn(presence, "setDrag").mockImplementation(() => {});
+
   const actions = useBoardItemInteractions(
     viewport,
     {
@@ -49,6 +52,7 @@ function setupInteractions(items: BoardItem[] = [note]) {
     },
     { editItem, onMove: vi.fn() },
   );
+
   return { ...actions, editItem, moveItem, resizeItem, sendMessage };
 }
 

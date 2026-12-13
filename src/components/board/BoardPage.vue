@@ -36,19 +36,24 @@ type ItemChange = Extract<ClientMessage, { type: "item.add" | "item.edit" | "ite
 const canvas = useTemplateRef("canvas");
 const viewport = computed(() => canvas.value?.viewport);
 const editorOpen = ref(false);
+
 const storedName = useSessionStorage("void-board.displayName", "", {
   writeDefaults: false,
   flush: "sync",
 });
+
 const displayName = computed(() => storedName.value.trim().slice(0, MAX_NAME));
 const choosingInitialName = ref(!displayName.value);
 const nameDialogOpen = ref(choosingInitialName.value);
 const nameDraft = ref("");
 const draft = ref<BoardItem>();
+
 const normalizedDraft = computed(() => {
   const item = draft.value;
+
   return item && item.kind !== "line" ? { ...item, text: item.text.trim() } : item;
 });
+
 const originalContent = shallowRef<ItemContent>();
 const editConflict = ref(false);
 const editing = computed(() => Boolean(originalContent.value) || editConflict.value);
@@ -75,10 +80,13 @@ const connection = useBoardConnection(boardId, board, displayName, {
     if (pendingChange.value?.kind !== "save" || requestId !== pendingChange.value.requestId) return;
     finishItemChange();
     const current = normalizedDraft.value;
+
     if (current && !sameItemContent(item, current)) {
       editConflict.value = true;
+
       return;
     }
+
     editorOpen.value = false;
   },
   onRemove(requestId) {
@@ -89,6 +97,7 @@ const connection = useBoardConnection(boardId, board, displayName, {
   },
   onError(reason, requestId) {
     const pending = pendingChange.value;
+
     if (reason === "conflict") {
       if (pending?.kind === "save" && requestId === pending.requestId) {
         finishItemChange();
@@ -99,8 +108,10 @@ const connection = useBoardConnection(boardId, board, displayName, {
           message: "This line moved or changed size. Try resizing it again.",
         };
       }
+
       return;
     }
+
     const message = {
       full: "This board has reached its item limit.",
       missing: "This item has already been deleted.",
@@ -108,6 +119,7 @@ const connection = useBoardConnection(boardId, board, displayName, {
       storage: "Couldn’t save your changes. Please try again.",
       position: "This item must stay inside the board.",
     }[reason];
+
     if (!requestId) {
       feedback.value = { kind: "error", message };
     } else if (requestId === pending?.requestId) {
@@ -119,8 +131,10 @@ const connection = useBoardConnection(boardId, board, displayName, {
     }
   },
 });
+
 const { status, title, items, presence, connectBoard, sendMessage } = connection;
 const { cursors } = presence;
+
 const {
   selectedItemId,
   clearSelection,
@@ -173,6 +187,7 @@ function restoreDialogFocus(event: Event) {
 function send(message: ClientMessage) {
   if (!sendMessage(message)) return false;
   feedback.value = undefined;
+
   return true;
 }
 
@@ -204,10 +219,12 @@ function updateCursorPosition() {
   const bounds = element.getBoundingClientRect();
   const x = pointerPosition.clientX - bounds.left - element.clientLeft;
   const y = pointerPosition.clientY - bounds.top - element.clientTop;
+
   const position = {
     x: Math.round(x + element.scrollLeft),
     y: Math.round(y + element.scrollTop),
   };
+
   const inside =
     x >= 0 &&
     y >= 0 &&
@@ -215,6 +232,7 @@ function updateCursorPosition() {
     y < element.clientHeight &&
     position.x <= BOARD_WIDTH &&
     position.y <= BOARD_HEIGHT;
+
   presence.setCursor(inside ? position : null);
 }
 
@@ -229,20 +247,24 @@ function openEditor(event: MouseEvent, target: BoardItem | BoardItem["kind"]) {
   if (status.value !== "ready") return;
 
   const item = typeof target === "object" ? target : undefined;
+
   if (item) {
     draft.value = { ...item };
   } else {
     if (items.value.length >= MAX_ITEMS) {
       feedback.value = { kind: "error", message: "This board has reached its item limit." };
+
       return;
     }
 
     const left = viewport.value?.scrollLeft ?? 0;
     const top = viewport.value?.scrollTop ?? 0;
     const vector = target === "line" ? { dx: 140, dy: 0 } : undefined;
+
     const offset =
       Array.from({ length: 12 }, (_, i) => i * 26).find((step) => {
         const position = boundedPosition(left + 28 + step, top + 32 + step, vector);
+
         return !items.value.some(
           (item) => Math.abs(item.x - position.x) < 24 && Math.abs(item.y - position.y) < 24,
         );
@@ -252,6 +274,7 @@ function openEditor(event: MouseEvent, target: BoardItem | BoardItem["kind"]) {
       id: crypto.randomUUID(),
       ...boundedPosition(left + 28 + offset, top + 32 + offset, vector),
     };
+
     if (vector) {
       draft.value = {
         ...initial,
@@ -278,6 +301,7 @@ function getItemContent({ id, x, y, ...content }: BoardItem) {
   if (content.kind === "line") {
     return { kind: content.kind, arrow: content.arrow, style: content.style };
   }
+
   return content;
 }
 
@@ -286,6 +310,7 @@ function saveItem(overwrite: boolean) {
   if (!item || (item.kind !== "line" && !item.text) || overwrite !== editConflict.value) return;
   const requestId = crypto.randomUUID();
   const baseContent = overwrite ? null : originalContent.value;
+
   const message: ItemChange =
     baseContent === undefined
       ? { type: "item.add", item, requestId }
