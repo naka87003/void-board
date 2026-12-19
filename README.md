@@ -12,9 +12,9 @@ A shared canvas for ideas. Sign in with GitHub to create a board and share its l
 
 ## Local development
 
-Use the Node.js version in `.nvmrc`, which includes npm 11.20.0. Install the pnpm version pinned in `package.json`, for example by enabling Corepack.
+Use the Node.js version in `.nvmrc` and the pnpm version pinned in `package.json`.
 
-Register a GitHub OAuth App with `http://localhost:5173/api/auth/callback/github` as its authorization callback URL. Set `AUTH_GITHUB_CLIENT_ID` and `AUTH_GITHUB_CLIENT_SECRET` in the root `.env` file. Void reads the required keys from `env.ts`.
+Register a GitHub OAuth App with `http://localhost:5173/api/auth/callback/github` as its authorization callback URL. Set `AUTH_GITHUB_CLIENT_ID` and `AUTH_GITHUB_CLIENT_SECRET` in the root `.env` file.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -22,15 +22,11 @@ pnpm exec void env check
 pnpm dev --port 5173 --strictPort
 ```
 
-Open `http://localhost:5173`, sign in with GitHub, and select **Create a board**. Created boards appear under **Your boards** on the home page.
+Open `http://localhost:5173`, sign in with GitHub, and select **Create a board**. Anyone with the board link can edit it.
 
-From the board, select **Share link** → **Open this board in a new tab**. Both tabs should show the same `/boards/<boardId>` URL and a **Live** status. Creating a board generates a different URL.
+To check live collaboration, select **Share link** → **Open this board in a new tab**. Enter a display name or continue as **Guest** when prompted. Once both tabs show **Live**, drag a note in one tab and verify that it moves in the other.
 
-When you first open a board in a tab, enter a display name or continue as **Guest**. The tab remembers your choice for the session. Drag a note or move your cursor over the canvas to see it update live in the other tab. Select your name below the canvas to change the name shown next to your cursor.
-
-Anyone with the link can edit a registered board. Links created before sign-in was introduced are no longer available.
-
-Choose **Add line** to add a straight line or arrow. Select it on the board, then drag either endpoint to change its length and direction.
+## Checks and build
 
 ```sh
 pnpm typecheck
@@ -38,8 +34,6 @@ pnpm test --run
 pnpm build
 pnpm preview
 ```
-
-`pnpm typecheck` runs `prepare:types`, which generates Void types with `void prepare` and loads the Vite config to generate Nuxt UI types before running `vue-tsc`.
 
 ## Deploy to Cloudflare
 
