@@ -1,6 +1,3 @@
-skills:
-  dirs:
-    - .agents/skills
 allowBuilds:
   esbuild: true
   vue-demi: true
